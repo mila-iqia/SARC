@@ -492,9 +492,8 @@ def _resolve_cluster_ids(sess: Session, clusters: list[str]) -> list[int] | None
 def _resolve_user_ids(sess: Session, email: str | None) -> list[int] | None:
     """User ids carrying this exact email (resolved from users, the source of
     truth for the copied ``job_series.email``), once up front so the window
-    scans filter on the indexed ``sarc_user_id`` the covering indexes key on.
-    None: no filter. An empty list is a filter that matches no job (unknown
-    email)."""
+    scans filter on the indexed ``sarc_user_id``. None: no filter. An empty
+    list is a filter that matches no job (unknown email)."""
     if email is None:
         return None
     # The actual DB can never return None for UserDB.id
@@ -539,11 +538,11 @@ def _apply_dash_base(
     common filters.
 
     The GPU/RGU population the old ``_gpu_only`` predicate carved out is the
-    table's ``ELIGIBILITY_CLAUSES`` subset (and the predicate the GPU-partial
-    covering indexes are keyed on); ``allocated_rgu_drac`` is the per-job RGU
-    rate, trigger-maintained where the view computed it via gpurgudb. The
-    statistics ride in the scan's own columns (``_dash_stat_col``), not in
-    per-job jobstatisticdb joins.
+    table's ``ELIGIBILITY_CLAUSES`` subset (the predicate of its GPU-partial
+    indexes); ``allocated_rgu_drac`` is the per-job RGU rate, trigger-
+    maintained where the view computed it via gpurgudb. The statistics ride in
+    the scan's own columns (``_dash_stat_col``), not in per-job jobstatisticdb
+    joins.
 
     Takes resolved cluster ids and user ids, like ``_apply_job_filters``: the
     404 on an unknown name is the caller's to raise, before any early return of
@@ -797,8 +796,8 @@ def metrics_job_times_vs_limit(
     cluster_ids = _resolve_cluster_ids(sess, clusters)
     user_ids = _resolve_user_ids(sess, user_email)
 
-    # job_series carries every column these grids read, and ix_job_series_submit
-    # covers them: the window is an index-only range scan, no joins.
+    # job_series carries every column these grids read: the window is a range
+    # of ix_job_series_submit_time, no joins.
     wait_expr = func.extract(
         "epoch", col(JobSeriesTable.start_time) - col(JobSeriesTable.submit_time)
     )
@@ -1373,8 +1372,8 @@ def metrics_metric_trend(
     (hours in the bucket x allocated GPU count x RGU weight) over the jobs
     *running* in that bucket -- same weighting as /rgu_usage's metric_means, so
     a job spanning several buckets is weighted in each by only the slice that
-    landed there. Jobs lacking the statistic are simply absent from the average
-    (inner join), and only GPU jobs are counted. Returns a single ``series``
+    landed there. Jobs lacking the statistic are simply absent from the average,
+    and only GPU jobs are counted. Returns a single ``series``
     entry on a period axis; buckets with no data yield null (a curve gap), not 0.
     """
     begin_dt, finish_dt = _date_range(start, end)
@@ -1586,11 +1585,11 @@ def metrics_jobs(
     window = (begin_dt.timestamp(), finish_dt.timestamp())
 
     # Limit-first pagination. A `page` subquery ranks and paginates the full
-    # filtered set from job_series alone -- every common sort key is in the
-    # covering window index, so the ranking is an index-only scan + top-N
-    # heapsort; the outer query then joins the display columns (nodes, names,
-    # emails) back onto just that page of rows. See the perf note in docs / the
-    # /metrics/jobs investigation.
+    # filtered set from job_series alone -- every common sort key is one of its
+    # columns, so the ranking is one window scan + top-N heapsort; the outer
+    # query then joins the display columns (nodes, names, emails) back onto
+    # just that page of rows. See the perf note in docs / the /metrics/jobs
+    # investigation.
     # Pro-rated like the plots; the rgu_hours and waste sorts rank on it too.
     in_window = overlap_hours(JobSeriesTable, window)
     rgu_hours_raw = col(JobSeriesTable.allocated_rgu_drac) * in_window
@@ -1614,7 +1613,7 @@ def metrics_jobs(
     # Sortable columns -> ORDER BY expression. Raw (unlabelled) so they compose
     # with nulls_last/asc/desc cleanly. `nodes` is an array and is not sortable,
     # so it is intentionally absent. Everything but the `sort_needs_join` keys
-    # ranks on job_series columns (index-only in the covering scan); those live
+    # ranks on job_series columns; those live
     # in clusters/users/jobstatisticdb and pull their join into the page query
     # when sorted on -- they stay sortable, just on the slow path.
     sortable = {

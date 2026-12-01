@@ -7,10 +7,8 @@ like a perfectly ordinary ``session.execute(text("VACUUM ..."))`` call.
 
 The scheduled-scrape path vacuums the database right after a scrape lands.
 Scraping rewrites recent rows everywhere (slurm_jobs in place, jobstatisticdb
-upserted, and the job_series triggers on top of both), which clears the
-visibility-map bits the index-only window scans depend on — without a vacuum
-between scrapes those scans degrade into per-row heap fetches (measured ~15x
-on a 6-week window with a fully dirty map). It also re-Analyzes everything:
+upserted, and the job_series triggers on top of both): the vacuum reclaims
+those dead rows. It also re-Analyzes everything:
 the size-based autoanalyze thresholds (10% of a multi-million-row table)
 leave these tables weeks between runs, letting the upper histogram edges that
 recent-window estimates ride on — including the ``slurm_job_end`` expression
@@ -44,7 +42,7 @@ def maintenance_connection() -> Generator[Connection]:
 
 
 def vacuum_database() -> None:
-    """Restore the visibility maps and statistics of every table post-scrape.
+    """Reclaim the dead rows and refresh the statistics of every table post-scrape.
 
     Runs every hour from the parse cron, so it is shaped for that:
     TRUNCATE off skips the truncation phase's lock attempt entirely (the
@@ -56,7 +54,7 @@ def vacuum_database() -> None:
     copy, an already-clean full-database pass takes ~30 s and one pass over
     the big churned tables takes ~2 min (job_series alone: 25 s churned, 4 s
     clean), so it is cheaper to let it run at full speed than to throttle it
-    and leave the consumers scanning a dirty map for minutes on top of the
+    and leave the planner on stale statistics for minutes on top of the
     scrape delay. If the shaped form is unavailable (older server, missing
     option), fall back to a plain ``VACUUM ANALYZE``."""
 

@@ -38,8 +38,8 @@ class Parse:
             patch_db(sess)
             sess.commit()
         res = self.command.execute()
-        # Restore visibility maps + stats after scrapers that write job data
-        # (see sarc/db/maintenance.py for why and how).
+        # Vacuum and re-Analyze after the scrapers that write job data (see
+        # sarc/db/maintenance.py for why and how).
         if isinstance(self.command, ParseJobs | ParsePrometheus):
             vacuum_database()
         return res

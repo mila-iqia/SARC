@@ -30,10 +30,10 @@ Backfill and repair: `job_series_backfill_sql()` / `sarc db backfill-series`
 (idempotent, `ON CONFLICT DO NOTHING` so it can run concurrently with the
 triggers).
 
-Columns are denormalized to what the window *scans* need (the covering
-indexes' INCLUDE lists); everything else is reached by PK (a 50-row page) or
-by the indexed lookups /v0 filters use. The GPU-only covering indexes are
-partial on `ELIGIBILITY` -- the population every /dash panel reads.
+The /dash window scans find their jobs through `ix_job_series_end` and
+`ix_job_series_user`, partial on `ELIGIBILITY` -- the population every panel
+reads. These indexes hold no other column, so each job found is read from
+the table itself.
 """
 
 from typing import Any
@@ -114,25 +114,6 @@ ALL_VALUE_COLUMNS = [
     *RGU_COLUMNS,
     *COST_COLUMNS,
     *PIVOT_COLUMNS,
-]
-
-# The columns the dash window scans read; the GPU-partial covering indexes'
-# INCLUDE. Everything else on the table is reached by PK (a page of rows) or
-# by the plain v0/notification indexes.
-COVERING = [
-    "job_db_id",
-    "start_time",
-    "elapsed_time",
-    "allocated_rgu_drac",
-    "cluster_id",
-    "sarc_user_id",
-    "job_state",
-    "job_id",
-    "submit_time",
-    "harmonized_gpu_type",
-    "requested_gres_gpu",
-    "allocated_billing",
-    *[c for pair in DASH_STATS.values() for c in pair],
 ]
 
 
@@ -445,14 +426,13 @@ class JobSeriesTable(SQLModel, table=True):
     population is the `ELIGIBILITY` subset the partial indexes cover). Trigger-
     maintained; written only by the triggers and `job_series_backfill_sql()`.
 
-    The three GPU-partial covering indexes serve every /dash window scan
-    (window by run end, by user, range by submit_time) as parallel index-only
-    scans; `ix_job_series_end_stats` exists only so ANALYZE collects a
-    histogram for the `slurm_job_end(...)` expression (a partial index's
-    expression stats aren't used to plan a scan of itself -- see the same trick
-    on slurm_jobs). The plain indexes cover /v0's and the notifications'
-    filters (windowed paging by submit/end time, single-job lookups, per-user
-    and per-email filters).
+    The two GPU-partial indexes find the jobs of a /dash window by run end,
+    for all users or for one; `ix_job_series_end_stats` exists only so
+    ANALYZE collects a histogram for the `slurm_job_end(...)` expression (a
+    partial index's expression stats aren't used to plan a scan of itself --
+    see the same trick on slurm_jobs). The plain indexes cover /v0's and the
+    notifications' filters (windowed paging by submit/end time, single-job
+    lookups, per-user and per-email filters).
     """
 
     __tablename__ = "job_series"
