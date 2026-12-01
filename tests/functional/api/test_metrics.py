@@ -14,10 +14,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import col, delete, select
 
+from sarc.api import metrics
+from sarc.api.metrics import _parse_period, _rollup_covers
 from sarc.config import config
 from sarc.db.cluster import SlurmClusterDB
 from sarc.db.job import JobStatisticDB, SlurmJobDB, SlurmState
 from sarc.db.job_series import JobSeriesTable
+from sarc.db.job_series_day import MIN_USAGE, JobSeriesDayTable
 from sarc.db.support import GpuRguDB
 from sarc.db.target_share import TargetShareDB
 from sarc.db.users import UserDB
@@ -70,6 +73,19 @@ _SM_OCC = _STATS["gpu_sm_occupancy"][0]
 def dash_client(app):
     """Admin client (full visibility): the functional value tests run as admin."""
     return app.client(_ADMIN)
+
+
+def _never_covers(*_args, **_kwargs) -> bool:
+    return False
+
+
+@pytest.fixture(autouse=True, params=["job_series_day", "job_series"])
+def plot_source(request, monkeypatch):
+    """Every test runs on both sources of the bar plots: the day rollup where
+    it can answer, and job_series alone."""
+    if request.param == "job_series":
+        monkeypatch.setattr(metrics, "_rollup_covers", _never_covers)
+    return request.param
 
 
 # Every /dash endpoint, with the minimal params it needs. Reused by the access
@@ -1184,7 +1200,7 @@ def test_every_view_agrees_on_the_windows_rgu_hours(dash_client, dash_db):
 # === NaN / missing-stat handling ============================================
 # Prometheus gaps leave some jobs with a NaN metric mean, and some RGU-computable
 # jobs have no stat row at all (LEFT-join NULL). On Postgres NaN = NaN is TRUE and
-# NaN poisons SUM/AVG, so the endpoints gate every mean-based term on `_is_real`.
+# NaN poisons SUM/AVG, so the endpoints gate every mean-based term on `is_real`.
 
 _NAN = float("nan")
 
@@ -2127,3 +2143,76 @@ def test_target_shares_default_sums_the_budgeted_clusters(
     assert sum(t for t in mixed["target"] if t) == pytest.approx(144.0)  # 96 + 48
     assert mixed["requested"] == [cluster, other_name, third_name]
     assert len(mixed["drawn"]) == 2
+
+
+# === Day rollup routing =====================================================
+# The bar plots read job_series_day when every bound they ask for is a UTC
+# midnight and min_usage is the stored threshold, job_series otherwise.
+
+_FEBRUARY = (_utc(2, 1), _utc(3, 1))
+
+
+@pytest.mark.parametrize(
+    ("begin", "finish", "period", "min_usage", "covers"),
+    [
+        pytest.param(*_FEBRUARY, "d", MIN_USAGE, True, id="days"),
+        pytest.param(*_FEBRUARY, "w", MIN_USAGE, True, id="calendar_weeks"),
+        pytest.param(*_FEBRUARY, "m", MIN_USAGE, True, id="calendar_month"),
+        pytest.param(*_FEBRUARY, "3d", MIN_USAGE, True, id="every_3_days"),
+        pytest.param(*_FEBRUARY, None, MIN_USAGE, True, id="one_bucket"),
+        pytest.param(*_FEBRUARY, "h", MIN_USAGE, False, id="hours"),
+        pytest.param(*_FEBRUARY, "36h", MIN_USAGE, False, id="every_36_hours"),
+        pytest.param(
+            _utc(2, 1) + timedelta(hours=6),
+            _utc(3, 1),
+            None,
+            MIN_USAGE,
+            False,
+            id="focus_off_midnight",
+        ),
+        pytest.param(*_FEBRUARY, "w", 0.2, False, id="another_threshold"),
+    ],
+)
+def test_rollup_covers_whole_days_at_the_stored_threshold(
+    begin, finish, period, min_usage, covers
+):
+    parsed = None if period is None else _parse_period(period)
+    assert _rollup_covers(begin, finish, parsed, min_usage) is covers
+
+
+@pytest.mark.parametrize(
+    ("params", "reads_rollup"),
+    [
+        pytest.param({"period": "d"}, True, id="days"),
+        pytest.param({"period": "h"}, False, id="hours"),
+        pytest.param({"period": "d", "min_usage": 0.2}, False, id="another_threshold"),
+    ],
+)
+def test_rgu_usage_reads_the_rollup_when_it_covers_the_window(
+    dash_client, read_write_db, plot_source, params, reads_rollup
+):
+    """A row only job_series_day holds tells the sources apart: no job ran in
+    QUIET, so whatever rgu_usage reports there comes from that row."""
+    sess = read_write_db
+    sess.add(
+        JobSeriesDayTable(
+            day=date(2023, 2, 5),
+            cluster_id=sess.exec(select(SlurmClusterDB.id)).first(),
+            sarc_user_id=sess.exec(select(UserDB.id)).first(),
+            job_state=SlurmState.COMPLETED,
+            account="rollup-only",
+            rgu_hours=100.0,
+            rgu_hours_measured=0.0,
+            rgu_hours_used=0.0,
+            rgu_hours_wasted=0.0,
+            rgu_hours_max_measured=0.0,
+            rgu_hours_max_used=0.0,
+        )
+    )
+    sess.commit()
+
+    usage = dash_client.get(
+        "/dash/metrics/rgu_usage", params={**QUIET, **params}
+    ).json()
+    expected = 100.0 if reads_rollup and plot_source == "job_series_day" else 0.0
+    assert sum(r["rgu_allocated"] for r in usage) == pytest.approx(expected)

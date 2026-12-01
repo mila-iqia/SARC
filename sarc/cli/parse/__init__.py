@@ -4,6 +4,7 @@ from simple_parsing import subparsers
 from sqlmodel import Session
 
 from sarc.config import config
+from sarc.db.job_series_day import refresh_job_series_day
 from sarc.db.maintenance import vacuum_database
 from sarc.patch import declare_patch
 
@@ -38,8 +39,9 @@ class Parse:
             patch_db(sess)
             sess.commit()
         res = self.command.execute()
-        # Vacuum and re-Analyze after the scrapers that write job data (see
-        # sarc/db/maintenance.py for why and how).
+        # After the scrapers that write job data: bring the day rollup up to
+        # date, then vacuum (see sarc/db/maintenance.py for why and how).
         if isinstance(self.command, ParseJobs | ParsePrometheus):
+            refresh_job_series_day()
             vacuum_database()
         return res

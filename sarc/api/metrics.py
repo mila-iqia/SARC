@@ -2,7 +2,7 @@ import hashlib
 import math
 import re
 from collections.abc import Generator, Iterator
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import (
     ARRAY,
+    Date,
     Float,
     Integer,
     literal,
@@ -21,7 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import Grouping
-from sqlmodel import Session, and_, case, col, func, select
+from sqlmodel import Session, and_, col, func, select
 
 from sarc.api.v0 import Requestor, requestor, require_admin
 from sarc.config import config
@@ -30,11 +31,15 @@ from sarc.db.job import JobStatisticDB, SlurmJobDB
 from sarc.db.job_series import (
     DASH_STATS,
     ELIGIBILITY_CLAUSES,
+    USAGE_STAT,
     JobSeriesTable,
+    is_real,
     job_span,
     overlap_hours,
     ran_between,
+    usage_measures,
 )
+from sarc.db.job_series_day import MIN_USAGE, JobSeriesDayTable
 from sarc.db.target_share import (
     TargetShareDB,
     budget_bounds,
@@ -126,8 +131,8 @@ _DEFAULT_RANGE = "last_6w"
 
 # The one GPU statistic the dashboard reads as "used": it splits Used vs Unused
 # RGU, shades the job table and draws every trend. Frozen rather than a request
-# parameter; sarc/db/job_series.py freezes the same choice in `usage_metric`.
-_USAGE_METRIC_NAME = "gpu_sm_occupancy"
+# parameter (see USAGE_STAT).
+_USAGE_METRIC_NAME = USAGE_STAT
 
 # GPU/system metrics (stored per-job in JobStatisticDB) normalized to [0, 1]
 _METRICS_0_1: set[str] = {
@@ -453,23 +458,10 @@ def _nan_to_none(
     return replace_with if (isinstance(v, float) and math.isnan(v)) else v
 
 
-def _weighted_mean_cols(value_expr, weight_expr, label_prefix: str):
-    """SUM(weight * value) and SUM(weight) SQL columns, the two halves a
-    weighted average needs, each gated on ``value_expr`` being a real
-    (non-NULL/NaN) value -- a row that fails this contributes to neither, not
-    just to a zero-weighted term. CASE with no ``else_`` is SQL NULL, which SUM
-    (unlike AVG) does not skip on its own, hence the explicit 0.0.
-    """
-    is_real = _is_real(value_expr)
-    num = func.sum(case((is_real, weight_expr * value_expr), else_=0.0))
-    den = func.sum(case((is_real, weight_expr), else_=0.0))
-    return num.label(f"{label_prefix}_num"), den.label(f"{label_prefix}_den")
-
-
 def _weighted_mean(num: float, den: float) -> float | None:
-    """The ratio of the two ``_weighted_mean_cols`` sums, or None when the
-    weight is <= 0 -- nothing had a real value, excluded entirely rather than
-    read as a 0 that would look measured."""
+    """A weighted sum over its weight, or None when the weight is <= 0 --
+    nothing had a real value, excluded entirely rather than read as a 0 that
+    would look measured."""
     return num / den if den > 0 else None
 
 
@@ -558,6 +550,162 @@ def _apply_dash_base(
     )
 
 
+# --------------------------------------------------------------------------- #
+# Usage measures: from the jobs, or from their day rollup
+# --------------------------------------------------------------------------- #
+
+
+def _rollup_covers(
+    begin_dt: datetime,
+    finish_dt: datetime,
+    period: timedelta | str | None,
+    min_usage: float = MIN_USAGE,
+) -> bool:
+    """Whether job_series_day can answer: it holds whole UTC days, and waste at
+    MIN_USAGE only. ``period`` None: the window is a single bucket."""
+    if min_usage != MIN_USAGE:
+        return False
+    if period is None:
+        bounds = [begin_dt, finish_dt]
+    else:
+        bounds = [
+            b for bucket in _iter_buckets(begin_dt, finish_dt, period) for b in bucket
+        ]
+    return all(b.astimezone(UTC).time() == time() for b in bounds)
+
+
+def _dash_measures(
+    begin_dt: datetime,
+    finish_dt: datetime,
+    period: timedelta | str | None,
+    cluster_ids: list[int] | None,
+    user_ids: list[int] | None,
+    job_states: list[str],
+    scope_user_id: int | Literal["admin"],
+    min_usage: float = MIN_USAGE,
+):
+    """The usage of the GPU jobs that ran in the window, as a subquery for the
+    plots to sum: the ``usage_measures`` columns, ``rgu_hours_unmeasured``,
+    ``cluster_id``, ``sarc_user_id`` and, unless ``period`` is None (the window
+    as one bucket), ``bucket_index``.
+
+    One row per stored day when job_series_day can answer, per job slice
+    otherwise: the same sums either way.
+    """
+    if _rollup_covers(begin_dt, finish_dt, period, min_usage):
+        return _day_measures(
+            begin_dt,
+            finish_dt,
+            period,
+            cluster_ids,
+            user_ids,
+            job_states,
+            scope_user_id,
+        )
+    return _job_measures(
+        begin_dt,
+        finish_dt,
+        period,
+        cluster_ids,
+        user_ids,
+        job_states,
+        scope_user_id,
+        min_usage,
+    )
+
+
+def _job_measures(
+    begin_dt: datetime,
+    finish_dt: datetime,
+    period: timedelta | str | None,
+    cluster_ids: list[int] | None,
+    user_ids: list[int] | None,
+    job_states: list[str],
+    scope_user_id: int | Literal["admin"],
+    min_usage: float,
+):
+    """``_dash_measures`` from job_series: one row per job slice."""
+    window = (begin_dt.timestamp(), finish_dt.timestamp())
+    columns = [col(JobSeriesTable.cluster_id), col(JobSeriesTable.sarc_user_id)]
+    buckets = None
+    slice_bounds = window
+    if period is not None:
+        buckets = _dash_bucket_table(JobSeriesTable, begin_dt, finish_dt, period)
+        slice_bounds = (buckets.c.bucket_start, buckets.c.bucket_end)
+        columns.append(buckets.c.bucket_index)
+    rgu_hours = col(JobSeriesTable.allocated_rgu_drac) * overlap_hours(
+        JobSeriesTable, slice_bounds
+    )
+    measures = usage_measures(rgu_hours, min_usage)
+    columns += [expr.label(name) for name, expr in measures.items()]
+    unmeasured = measures["rgu_hours"] - measures["rgu_hours_measured"]
+    columns.append(unmeasured.label("rgu_hours_unmeasured"))
+
+    query = _apply_dash_base(
+        select(*columns), cluster_ids, user_ids, job_states, scope_user_id=scope_user_id
+    )
+    if buckets is not None:
+        # A job spanning several buckets yields one row per bucket, which is
+        # what splits its RGU.h across them.
+        query = query.join(buckets, true())
+    return query.where(ran_between(JobSeriesTable, *window)).subquery("measures")
+
+
+def _day_measures(
+    begin_dt: datetime,
+    finish_dt: datetime,
+    period: timedelta | str | None,
+    cluster_ids: list[int] | None,
+    user_ids: list[int] | None,
+    job_states: list[str],
+    scope_user_id: int | Literal["admin"],
+):
+    """``_dash_measures`` from job_series_day: one row per stored day."""
+    day = JobSeriesDayTable
+    columns = [
+        col(day.cluster_id),
+        col(day.sarc_user_id),
+        col(day.rgu_hours),
+        col(day.rgu_hours_measured),
+        col(day.rgu_hours_used),
+        col(day.rgu_hours_wasted),
+        col(day.rgu_hours_max_measured),
+        col(day.rgu_hours_max_used),
+        (col(day.rgu_hours) - col(day.rgu_hours_measured)).label(
+            "rgu_hours_unmeasured"
+        ),
+    ]
+    if period is not None:
+        columns.append(_day_bucket_index(begin_dt, finish_dt, period))
+    query = select(*columns).where(*_day_window(begin_dt, finish_dt))
+    query = _apply_job_filters(
+        query, day, cluster_ids, user_ids, job_states, scope_user_id
+    )
+    return query.subquery("measures")
+
+
+def _day_window(begin_dt: datetime, finish_dt: datetime):
+    """The job_series_day rows of a window bounded by UTC midnights."""
+    day = col(JobSeriesDayTable.day)
+    return (
+        day >= begin_dt.astimezone(UTC).date(),
+        day < finish_dt.astimezone(UTC).date(),
+    )
+
+
+def _day_bucket_index(begin_dt: datetime, finish_dt: datetime, period):
+    """The bucket of a job_series_day row, its position in ``_iter_buckets``."""
+    starts = [
+        start.astimezone(UTC).date()
+        for start, _ in _iter_buckets(begin_dt, finish_dt, period)
+    ]
+    # width_bucket numbers from 1: the last start at or before the day.
+    position = func.width_bucket(
+        col(JobSeriesDayTable.day), literal(starts, ARRAY(Date))
+    )
+    return (position - 1).label("bucket_index")
+
+
 _TEMPLATES = Jinja2Templates(directory=Path(__file__).parent)
 
 
@@ -626,6 +774,7 @@ def metrics_homepage(
             "default_period": _DEFAULT_PERIOD,
             "default_range": _DEFAULT_RANGE,
             "usage_metric": _USAGE_METRIC_NAME,
+            "min_usage_percent": round(MIN_USAGE * 100),
             "job_states": [s.value for s in SlurmState],
             "storage_key": storage_key,
         },
@@ -870,17 +1019,9 @@ def _density_bin_expr(metric_expr, nbins: int = _DENSITY_BINS):
 # Postgres treats NaN = NaN as TRUE (unlike IEEE/Python), so `expr == expr` does
 # NOT exclude NaN. Compare against this literal instead — it also adds no bind
 # parameter, sidestepping pg8000's quirks around bound values.
-_NAN = literal_column("'NaN'::float8")
-
-
-def _is_real(expr):
-    """SQL predicate: expr is a usable number — neither NULL nor NaN."""
-    return and_(expr.is_not(None), expr != _NAN)
-
-
 def _valid_metric_filter(metric_expr):
     """SQL predicate: metric is a real number (not NULL/NaN) and >= 0."""
-    return and_(_is_real(metric_expr), metric_expr >= 0)
+    return and_(is_real(metric_expr), metric_expr >= 0)
 
 
 @router.get("/metrics/metric_distribution")
@@ -1016,7 +1157,7 @@ def metrics_rgu_usage(
     clusters: list[str] = Query(default=[]),
     user_email: str | None = Query(default=None),
     job_states: list[str] = Query(default=[]),
-    min_usage: float = Query(default=0.15, ge=0.0, le=1.0),
+    min_usage: float = Query(default=MIN_USAGE, ge=0.0, le=1.0),
     whole: bool = Query(default=False),
     sess: Session = Depends(session_dep),
 ):
@@ -1060,54 +1201,29 @@ def metrics_rgu_usage(
     if _no_buckets(begin_dt, finish_dt):
         return []
 
-    # Per bucket: allocated = RGU rate x hours landing inside (overlap_hours);
-    # used = the same scaled by the usage-metric mean. The view's *_waste columns
-    # were frozen whole-job and pro-rating here is per-bucket -- but the pivoted
-    # job_series column gives the same per-job value, so no stat join is needed.
-    buckets = _dash_bucket_table(JobSeriesTable, begin_dt, finish_dt, parsed)
-    rgu_hours = col(JobSeriesTable.allocated_rgu_drac) * overlap_hours(
-        JobSeriesTable, (buckets.c.bucket_start, buckets.c.bucket_end)
-    )
-    # One column, always: the usage metric drives both the bars
-    # (used/unmeasured/wasted) and metric_means below -- the dashboard plots
-    # exactly one reference metric at a time.
-    m_mean = _dash_stat_col(_USAGE_METRIC_NAME)
-    # Split used vs unmeasured on whether the metric is a real value (not
-    # NULL/NaN); a missing measurement is kept apart from "unused" rather than
-    # counted as waste.
-    m_present = _is_real(m_mean)
-    rgu_used_term = case((m_present, rgu_hours * m_mean), else_=0.0)
-    rgu_unmeasured_term = case((m_present, 0.0), else_=rgu_hours)
-    # Shortfall to min_usage per job: a job above the threshold contributes 0
-    # (its surplus never offsets another job's deficit), so the SUM is additive
-    # across regroupings -- per-period bars, the whole-range view and a period
-    # change all tell the same story.
-    rgu_wasted_term = case(
-        (and_(m_present, m_mean < min_usage), rgu_hours * (min_usage - m_mean)),
-        else_=0.0,
-    )
-
-    query = _apply_dash_base(
-        select(
-            buckets.c.bucket_index,
-            func.sum(rgu_hours).label("rgu_allocated"),
-            func.sum(rgu_used_term).label("rgu_used"),
-            func.sum(rgu_unmeasured_term).label("rgu_unmeasured"),
-            func.sum(rgu_wasted_term).label("rgu_wasted"),
-        ),  # ty:ignore[no-matching-overload]
+    # The waste is additive across regroupings (see usage_measures): the
+    # per-period bars, the whole-range view and a period change all tell the
+    # same story.
+    measures = _dash_measures(
+        begin_dt,
+        finish_dt,
+        parsed,
         cluster_ids,
         user_ids,
         job_states,
-        scope_user_id=scope_user_id,
+        scope_user_id,
+        min_usage,
     )
-    # A job spanning several buckets yields one row per bucket, which is what
-    # splits its RGU.h across them -- and what makes metric_means below read
-    # as "over the jobs running in this bucket".
     query = (
-        query.join(buckets, true())
-        .where(ran_between(JobSeriesTable, begin_dt.timestamp(), finish_dt.timestamp()))
-        .group_by(buckets.c.bucket_index)
-        .order_by(buckets.c.bucket_index)
+        select(
+            measures.c.bucket_index,
+            func.sum(measures.c.rgu_hours).label("rgu_allocated"),
+            func.sum(measures.c.rgu_hours_used).label("rgu_used"),
+            func.sum(measures.c.rgu_hours_unmeasured).label("rgu_unmeasured"),
+            func.sum(measures.c.rgu_hours_wasted).label("rgu_wasted"),
+        )  # ty: ignore[no-matching-overload]
+        .group_by(measures.c.bucket_index)
+        .order_by(measures.c.bucket_index)
     )
 
     sums = {}
@@ -1170,40 +1286,30 @@ def metrics_rgu_by_cluster(
     if _no_buckets(begin_dt, finish_dt):
         return {"periods": [], "series": []}
 
-    # job_series carries allocated_rgu_drac (the per-job RGU rate) but not the cluster's
-    # name: group by the indexed cluster_id and map the handful of ids back to
-    # names here (clusters is a tiny table; joining it would widen the scan).
-    bucket_table = _dash_bucket_table(JobSeriesTable, begin_dt, finish_dt, parsed)
-    rgu_hours = col(JobSeriesTable.allocated_rgu_drac) * overlap_hours(
-        JobSeriesTable, (bucket_table.c.bucket_start, bucket_table.c.bucket_end)
-    )
-    query = _apply_dash_base(
-        select(
-            bucket_table.c.bucket_index,
-            col(JobSeriesTable.cluster_id).label("cluster_id"),
-            func.sum(rgu_hours).label("rgu"),
-        ),
-        cluster_ids,
-        user_ids,
-        job_states,
-        scope_user_id=scope_user_id,
+    # Grouped by cluster_id, and the handful of ids mapped back to names here
+    # (clusters is a tiny table; joining it would widen the scan).
+    measures = _dash_measures(
+        begin_dt, finish_dt, parsed, cluster_ids, user_ids, job_states, scope_user_id
     )
     query = (
-        query.join(bucket_table, true())
-        .where(ran_between(JobSeriesTable, begin_dt.timestamp(), finish_dt.timestamp()))
-        .group_by(bucket_table.c.bucket_index, "cluster_id")
-        .order_by(bucket_table.c.bucket_index)
+        select(
+            measures.c.bucket_index,
+            measures.c.cluster_id,
+            func.sum(measures.c.rgu_hours).label("rgu"),
+        )
+        .group_by(measures.c.bucket_index, measures.c.cluster_id)
+        .order_by(measures.c.bucket_index)
     )
     names = {c.id: c.name for c in sess.exec(select(SlurmClusterDB)).all()}
 
     sums = {}
     totals = {}
-    for r in sess.exec(query):
-        name = names.get(r.cluster_id)
+    for bucket_index, cluster_id, rgu in sess.exec(query):
+        name = names.get(cluster_id)
         if not name:
             continue
-        v = float(r.rgu or 0.0)
-        sums[(r.bucket_index, name)] = v
+        v = float(rgu or 0.0)
+        sums[(bucket_index, name)] = v
         totals[name] = totals.get(name, 0.0) + v
 
     # Largest total first -> drawn at the bottom of the stack (Plotly stacks the
@@ -1229,6 +1335,84 @@ def _utc_midnight(day: date) -> datetime:
     """Midnight UTC of a ``date`` — the Python twin of ``utc_midnight``
     (sarc/db/target_share.py), the convention both budget bounds follow."""
     return datetime(day.year, day.month, day.day, tzinfo=UTC)
+
+
+def _job_consumption(
+    begin_dt: datetime,
+    finish_dt: datetime,
+    period: timedelta | str,
+    cluster_ids: list[int],
+    job_states: list[str],
+):
+    """The RGU.h each bucket drew from the target shares, from job_series.
+
+    Each job slice is joined to the target share of its own cluster whose
+    period it overlaps (hours > 0) and which takes its account: hours outside
+    every share's period count for no share, and a slice crossing a period
+    boundary splits between both shares. A job never joins another cluster's
+    share, so the summed consumption attributes per cluster before summing.
+    """
+    buckets = _dash_bucket_table(JobSeriesTable, begin_dt, finish_dt, period)
+    hours = overlap_hours(
+        JobSeriesTable, (buckets.c.bucket_start, buckets.c.bucket_end), budget_bounds()
+    )
+    query = _apply_dash_base(
+        select(
+            buckets.c.bucket_index,
+            func.sum(col(JobSeriesTable.allocated_rgu_drac) * hours).label("consumed"),
+        ),
+        cluster_ids,
+        None,
+        job_states,
+        scope_user_id="admin",
+    )
+    return (
+        query.join(buckets, true())
+        .join(
+            TargetShareDB,
+            and_(
+                col(TargetShareDB.cluster_id) == col(JobSeriesTable.cluster_id),
+                hours > 0,
+                charged_to_budget(col(JobSeriesTable.account)),
+            ),
+        )
+        .where(ran_between(JobSeriesTable, begin_dt.timestamp(), finish_dt.timestamp()))
+        .group_by(buckets.c.bucket_index)
+    )
+
+
+def _day_consumption(
+    begin_dt: datetime,
+    finish_dt: datetime,
+    period: timedelta | str,
+    cluster_ids: list[int],
+    job_states: list[str],
+):
+    """``_job_consumption`` from job_series_day. Exact: a share's period starts
+    and ends at UTC midnights (``utc_midnight``), so a day is wholly in it or
+    out of it."""
+    day = JobSeriesDayTable
+    query = (
+        select(
+            _day_bucket_index(begin_dt, finish_dt, period),
+            func.sum(col(day.rgu_hours)).label("consumed"),
+        )
+        .select_from(day)
+        .join(
+            TargetShareDB,
+            and_(
+                col(TargetShareDB.cluster_id) == col(day.cluster_id),
+                col(day.day) >= col(TargetShareDB.start_date),
+                col(day.day) < col(TargetShareDB.end_date),
+                charged_to_budget(col(day.account)),
+            ),
+        )
+        .where(*_day_window(begin_dt, finish_dt))
+    )
+    query = _apply_job_filters(query, day, cluster_ids, None, job_states, "admin")
+    # By name: the expression would render its array a second time, and
+    # Postgres does not match the two placeholders as one expression.
+    return query.group_by(literal_column("bucket_index"))
 
 
 @router.get("/metrics/target_shares", dependencies=[Depends(require_admin)])
@@ -1285,39 +1469,10 @@ def metrics_target_shares(
     if not drawn_ids or _no_buckets(begin_dt, finish_dt):
         return payload
 
-    # /rgu_by_cluster's scan over the drawn clusters, each job slice joined
-    # to the target share of its own cluster whose period it overlaps (hours
-    # > 0) and which takes its account: hours outside every share's period
-    # count for no share, and a slice crossing a period boundary splits
-    # between both shares. A job never joins another cluster's share, so the
-    # summed consumption attributes per cluster before summing.
-    buckets = _dash_bucket_table(JobSeriesTable, begin_dt, finish_dt, parsed)
-    hours = overlap_hours(
-        JobSeriesTable, (buckets.c.bucket_start, buckets.c.bucket_end), budget_bounds()
-    )
-    query = _apply_dash_base(
-        select(
-            buckets.c.bucket_index,
-            func.sum(col(JobSeriesTable.allocated_rgu_drac) * hours).label("consumed"),
-        ),
-        drawn_ids,
-        None,
-        job_states,
-        scope_user_id="admin",
-    )
-    query = (
-        query.join(buckets, true())
-        .join(
-            TargetShareDB,
-            and_(
-                col(TargetShareDB.cluster_id) == col(JobSeriesTable.cluster_id),
-                hours > 0,
-                charged_to_budget(col(JobSeriesTable.account)),
-            ),
-        )
-        .where(ran_between(JobSeriesTable, begin_s, end_s))
-        .group_by(buckets.c.bucket_index)
-    )
+    if _rollup_covers(begin_dt, finish_dt, parsed):
+        query = _day_consumption(begin_dt, finish_dt, parsed, drawn_ids, job_states)
+    else:
+        query = _job_consumption(begin_dt, finish_dt, parsed, drawn_ids, job_states)
     # Two columns, so the rows read as tuples.
     consumed = {i: float(v) for i, v in sess.exec(query)}
 
@@ -1388,35 +1543,21 @@ def metrics_metric_trend(
             "series": [{"metric": _USAGE_METRIC_NAME, "mean": [], "max": []}],
         }
 
-    # GPU jobs only, like every other plot (job_series's whole population),
-    # including for system_memory -- the one metric CPU jobs also report, but
-    # this dashboard does not plot them anywhere else. allocated_rgu_drac is the
-    # duration weight; mean/max are the usage metric's pivoted job_series
-    # columns. (The old INNER JOIN onto jobstatisticdb dropped jobs without the
-    # stat; here their NULL values contribute to neither summand of the weighted
-    # mean -- the same rows out, without the join.)
-    bucket_table = _dash_bucket_table(JobSeriesTable, begin_dt, finish_dt, parsed)
-    rgu_hours = col(JobSeriesTable.allocated_rgu_drac) * overlap_hours(
-        JobSeriesTable, (bucket_table.c.bucket_start, bucket_table.c.bucket_end)
+    # Each mean is a measured RGU.h-weighted sum over its weight: a job without
+    # the statistic adds to neither (see usage_measures).
+    measures = _dash_measures(
+        begin_dt, finish_dt, parsed, cluster_ids, user_ids, job_states, scope_user_id
     )
-    m_mean = _dash_stat_col(_USAGE_METRIC_NAME)
-    m_max = _dash_stat_col(_USAGE_METRIC_NAME, "max")
-    mean_num, mean_den = _weighted_mean_cols(m_mean, rgu_hours, "mean")
-    max_num, max_den = _weighted_mean_cols(m_max, rgu_hours, "max")
-
-    query = _apply_dash_base(
-        select(bucket_table.c.bucket_index, mean_num, mean_den, max_num, max_den),  # ty: ignore[no-matching-overload]
-        cluster_ids,
-        user_ids,
-        job_states,
-        scope_user_id=scope_user_id,
-    ).join(bucket_table, true())
     query = (
-        query.where(
-            ran_between(JobSeriesTable, begin_dt.timestamp(), finish_dt.timestamp())
-        )
-        .group_by(bucket_table.c.bucket_index)
-        .order_by(bucket_table.c.bucket_index)
+        select(
+            measures.c.bucket_index,
+            func.sum(measures.c.rgu_hours_used).label("mean_num"),
+            func.sum(measures.c.rgu_hours_measured).label("mean_den"),
+            func.sum(measures.c.rgu_hours_max_used).label("max_num"),
+            func.sum(measures.c.rgu_hours_max_measured).label("max_den"),
+        )  # ty: ignore[no-matching-overload]
+        .group_by(measures.c.bucket_index)
+        .order_by(measures.c.bucket_index)
     )
 
     cells = {}
@@ -1455,7 +1596,7 @@ def metrics_rgu_by_user(
     clusters: list[str] = Query(default=[]),
     user_email: str | None = Query(default=None),
     job_states: list[str] = Query(default=[]),
-    min_usage: float = Query(default=0.15, ge=0.0, le=1.0),
+    min_usage: float = Query(default=MIN_USAGE, ge=0.0, le=1.0),
     focus_start: datetime | None = Query(default=None),
     focus_end: datetime | None = Query(default=None),
     sess: Session = Depends(session_dep),
@@ -1470,46 +1611,33 @@ def metrics_rgu_by_user(
     Sorted by descending requested RGU.h.
     """
     begin_dt, finish_dt = _apply_focus(*_date_range(start, end), focus_start, focus_end)
-    window = (begin_dt.timestamp(), finish_dt.timestamp())
+    cluster_ids = _resolve_cluster_ids(sess, clusters)
+    user_ids = _resolve_user_ids(sess, user_email)
+    scope_user_id = _scope_or_view_as(sess, req, as_user)
 
-    # Aggregate by user: RGU rate x hours spent inside the window. The usage
-    # metric is a pivoted job_series column (see rgu_usage). Grouped by
-    # sarc_user_id -- the indexed column -- and the handful of ids' emails are
-    # looked up after the aggregation: joining users over the whole window to
-    # group by email string cost more than this second tiny query.
-    rgu_hours = col(JobSeriesTable.allocated_rgu_drac) * overlap_hours(
-        JobSeriesTable, window
-    )
-    m_mean = _dash_stat_col(_USAGE_METRIC_NAME)
-    # Split used vs unmeasured on whether the metric is a real value (not
-    # NULL/NaN); a missing measurement is kept apart from "unused".
-    m_present = _is_real(m_mean)
-    rgu_used_term = case((m_present, rgu_hours * m_mean), else_=0.0)
-    rgu_unmeasured_term = case((m_present, 0.0), else_=rgu_hours)
-    # Per-job shortfall below min_usage, exactly as /rgu_usage sums it: a job
-    # over the threshold contributes 0, so a user's critical waste is their own
-    # jobs' and does not dilute in their good ones.
-    rgu_wasted_term = case(
-        (and_(m_present, m_mean < min_usage), rgu_hours * (min_usage - m_mean)),
-        else_=0.0,
-    )
-    rgu_requested_sum = func.sum(rgu_hours).label("rgu_requested")
-
-    query = _apply_dash_base(
-        select(
-            col(JobSeriesTable.sarc_user_id).label("user_id"),
-            rgu_requested_sum,
-            func.sum(rgu_used_term).label("rgu_used"),
-            func.sum(rgu_unmeasured_term).label("rgu_unmeasured"),
-            func.sum(rgu_wasted_term).label("rgu_wasted"),
-        ),  # ty:ignore[no-matching-overload]
-        _resolve_cluster_ids(sess, clusters),
-        _resolve_user_ids(sess, user_email),
+    # The window as one bucket. Grouped by sarc_user_id -- the indexed column --
+    # and the handful of ids' emails are looked up after the aggregation:
+    # joining users over the whole window to group by email string cost more
+    # than this second tiny query.
+    measures = _dash_measures(
+        begin_dt,
+        finish_dt,
+        None,
+        cluster_ids,
+        user_ids,
         job_states,
-        scope_user_id=_scope_or_view_as(sess, req, as_user),
+        scope_user_id,
+        min_usage,
     )
+    rgu_requested_sum = func.sum(measures.c.rgu_hours).label("rgu_requested")
     query = (
-        query.where(ran_between(JobSeriesTable, *window))
+        select(
+            measures.c.sarc_user_id.label("user_id"),
+            rgu_requested_sum,
+            func.sum(measures.c.rgu_hours_used).label("rgu_used"),
+            func.sum(measures.c.rgu_hours_unmeasured).label("rgu_unmeasured"),
+            func.sum(measures.c.rgu_hours_wasted).label("rgu_wasted"),
+        )  # ty: ignore[no-matching-overload]
         .group_by("user_id")
         .order_by(rgu_requested_sum.desc())
     )

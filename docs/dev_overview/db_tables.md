@@ -10,7 +10,8 @@ The diagram is generated from the SQLModel metadata by
 ```
 
 `users`, `clusters` and `slurm_jobs` are the three hubs the rest of the schema
-hangs off — except `parsedates` and `healthcheckstatedb`, which stand alone.
+hangs off — except `parsedates`, `healthcheckstatedb` and the two
+`job_series_day` tables, which stand alone.
 
 ## Jobs
 
@@ -27,6 +28,16 @@ arithmetic precomputed, one wide row per job. It is not a cache — triggers
 maintain it AFTER ROW in the same transaction as the write to `slurm_jobs`, so
 a reader can only see it lag inside an in-flight transaction.
 `sarc db backfill-series` repairs or fills it, idempotently.
+
+`job_series_day` rolls `job_series` up for the dashboard's bar plots: one row
+per UTC day × (cluster, user, job state, account) of the GPU jobs, holding the
+RGU-hours of their slices in that day and how much of it was measured, used
+and wasted. It *is* a cache: the triggers on `job_series` only note the
+(day, user) pairs a write touches, in `job_series_day_stale`, and
+`refresh_job_series_day()` recomputes those after `sarc parse jobs|prometheus`,
+`init_insert()` and `sarc db backfill-series`. Until then it lags `job_series`;
+`sarc db refresh-series-day` refreshes it by hand, `--rebuild` recomputes it
+whole.
 
 `job_series_view` is absent from the diagram because it is a view, not a table.
 It wraps `job_series` and adds only `member_type`, `supervisors` and the

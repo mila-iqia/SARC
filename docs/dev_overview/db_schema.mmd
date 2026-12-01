@@ -27,6 +27,16 @@ erDiagram
     healthcheckstatedb {
         integer id PK
     }
+    job_series_day {
+        date day PK
+        integer cluster_id PK
+        integer sarc_user_id PK
+        varchar_13 job_state PK
+        varchar account PK
+    }
+    job_series_day_stale {
+
+    }
     parsedates {
         varchar name PK
     }

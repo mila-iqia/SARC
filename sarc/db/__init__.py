@@ -15,6 +15,7 @@ def get_meta():
         healthcheck,
         job,
         job_series,
+        job_series_day,
         notifications,
         runstate,
         support,
@@ -29,6 +30,7 @@ def get_meta():
 def init_insert() -> None:
     from sarc.config import config
 
+    from .job_series_day import refresh_job_series_day
     from .target_share import insert_target_shares
 
     with config.db.session() as sess:
@@ -36,6 +38,8 @@ def init_insert() -> None:
         insert_rgu(sess)
         sync_cluster_end_times(sess)
         sess.commit()
+    # A changed RGU weight re-weights job_series, which marks rollup rows stale.
+    refresh_job_series_day()
     # Own transaction: a bad target-shares CSV must not undo the seeding above.
     # Last, since it resolves cluster ids seeded by insert_clusters.
     insert_target_shares()

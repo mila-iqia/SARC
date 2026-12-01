@@ -550,8 +550,9 @@
   <script>
     // Minimum expected usage: sent to /rgu_usage as `min_usage` (threshold of
     // the per-job wasted-RGU shortfall, computed server-side) and shown in the
-    // Critical Waste / Acceptable Idle bar labels.
-    const MIN_USAGE_EXPECTED_PERCENT = 15;
+    // Critical Waste / Acceptable Idle bar labels. The server's MIN_USAGE: the
+    // threshold its day rollup stores.
+    const MIN_USAGE_EXPECTED_PERCENT = {{ min_usage_percent }};
 
     // Below this, usage is critically low: the job table shades those rows a
     // stronger red (vs light red between here and MIN_USAGE_EXPECTED_PERCENT).

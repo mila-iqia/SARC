@@ -7,8 +7,8 @@ like a perfectly ordinary ``session.execute(text("VACUUM ..."))`` call.
 
 The scheduled-scrape path vacuums the database right after a scrape lands.
 Scraping rewrites recent rows everywhere (slurm_jobs in place, jobstatisticdb
-upserted, and the job_series triggers on top of both): the vacuum reclaims
-those dead rows. It also re-Analyzes everything:
+upserted, the job_series triggers on top of both, then the job_series_day
+refresh): the vacuum reclaims those dead rows. It also re-Analyzes everything:
 the size-based autoanalyze thresholds (10% of a multi-million-row table)
 leave these tables weeks between runs, letting the upper histogram edges that
 recent-window estimates ride on — including the ``slurm_job_end`` expression
