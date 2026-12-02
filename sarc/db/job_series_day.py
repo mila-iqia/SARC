@@ -52,8 +52,8 @@ from .job_series import (
     USAGE_STAT,
     JobSeriesTable,
     eligibility,
-    overlap_hours,
     ran_between,
+    rgu_hours_slice,
     usage_measures,
 )
 from .sqlmodel import SQLModel
@@ -224,9 +224,7 @@ def job_series_day_select(pairs=None) -> Select:
         "day", name="day"
     )
     day_start = func.extract("epoch", day.c.day)
-    rgu_hours = col(js.allocated_rgu_drac) * overlap_hours(
-        js, (day_start, day_start + DAY_SECONDS)
-    )
+    job_slice = rgu_hours_slice((day_start, day_start + DAY_SECONDS))
     keys = [
         day.c.day,
         col(js.cluster_id),
@@ -236,12 +234,13 @@ def job_series_day_select(pairs=None) -> Select:
     ]
     sums = [
         func.sum(expr).label(name)
-        for name, expr in usage_measures(rgu_hours, MIN_USAGE).items()
+        for name, expr in usage_measures(job_slice.c.rgu_hours, MIN_USAGE).items()
     ]
     query = (
         select(*keys, *sums)
         .select_from(js)
         .join(day, true())
+        .join(job_slice, true())
         .where(*ELIGIBILITY_CLAUSES)
     )
     if pairs is not None:

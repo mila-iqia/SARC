@@ -878,6 +878,20 @@ def overlap_hours(cols, interval: tuple[Any, Any], *other_intervals: tuple[Any, 
     return (func.least(end, *highs) - func.greatest(start, *lows)) / 3600.0
 
 
+def rgu_hours_slice(interval: tuple[Any, Any], *other_intervals: tuple[Any, Any]):
+    """The job's RGU-hours inside the intervals (as in ``overlap_hours``), as a
+    LATERAL ``slice`` with one column, ``rgu_hours``: spelled once in the SQL,
+    then read by name in every sum. Join it after the tables the intervals
+    read. Postgres inlines it: the plan is the same as with the expression
+    repeated."""
+    rgu_hours = col(JobSeriesTable.allocated_rgu_drac) * overlap_hours(
+        JobSeriesTable, interval, *other_intervals
+    )
+    # A LATERAL, not a label: a SELECT cannot reuse its own column aliases.
+    # correlate_except(None): every table it reads is the outer query's.
+    return select(rgu_hours.label("rgu_hours")).correlate_except(None).lateral("slice")
+
+
 # --------------------------------------------------------------------------- #
 # Usage: the share of a job's RGU-hours its GPUs used
 # --------------------------------------------------------------------------- #
