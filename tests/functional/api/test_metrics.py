@@ -540,12 +540,12 @@ def test_rgu_usage_with_data(dash_client, dash_db):
         dash_db.total_requested
     )
     assert sum(r["rgu_used"] for r in data) == pytest.approx(dash_db.total_used)
-    # Every enriched job runs at 50 % >= the 15 % default min_usage: no shortfall.
+    # Every enriched job runs at 50 % >= MIN_USAGE: no shortfall.
     assert sum(r["rgu_wasted"] for r in data) == 0.0
 
 
 def test_rgu_usage_wasted_is_per_job(dash_client, dash_db):
-    """``rgu_wasted`` sums each job's own shortfall below ``min_usage``: with one
+    """``rgu_wasted`` sums each job's own shortfall below MIN_USAGE: with one
     job at 2 % and the rest at 50 %, a bucket-aggregated shortfall would be 0."""
     low_mean = 0.02
     with config.db.session() as sess:
@@ -566,7 +566,7 @@ def test_rgu_usage_wasted_is_per_job(dash_client, dash_db):
 
     data = dash_client.get("/dash/metrics/rgu_usage", params=WINDOW).json()
     assert sum(r["rgu_wasted"] for r in data) == pytest.approx(
-        _RGU_HOURS_PER_JOB * (0.15 - low_mean)
+        _RGU_HOURS_PER_JOB * (MIN_USAGE - low_mean)
     )
     # The shortfall stays within the unused share: no negative bar segment.
     for r in data:
@@ -574,15 +574,6 @@ def test_rgu_usage_wasted_is_per_job(dash_client, dash_db):
             r["rgu_wasted"]
             <= r["rgu_allocated"] - r["rgu_used"] - r["rgu_unmeasured"] + 1e-9
         )
-
-    # min_usage is a request parameter: at 60 % every job falls short.
-    data = dash_client.get(
-        "/dash/metrics/rgu_usage", params={**WINDOW, "min_usage": 0.6}
-    ).json()
-    expected = _RGU_HOURS_PER_JOB * (
-        (0.6 - low_mean) + (dash_db.n - 1) * (0.6 - _SM_OCC)
-    )
-    assert sum(r["rgu_wasted"] for r in data) == pytest.approx(expected)
 
 
 def test_rgu_usage_metric_means(dash_client, dash_db):
@@ -689,7 +680,7 @@ def test_rgu_by_user_with_data(dash_client, dash_db):
         dash_db.total_requested
     )
     assert sum(u["rgu_used"] for u in data) == pytest.approx(dash_db.total_used)
-    # Every enriched job runs at 50 % >= the 15 % default min_usage: no shortfall.
+    # Every enriched job runs at 50 % >= MIN_USAGE: no shortfall.
     assert sum(u["rgu_wasted"] for u in data) == 0.0
 
 
@@ -722,15 +713,10 @@ def test_rgu_by_user_wasted_follows_the_job(dash_client, dash_db):
         sess.add(stat)
         sess.commit()
 
-    def by_user(**params):
-        data = dash_client.get(
-            "/dash/metrics/rgu_by_user", params={**WINDOW, **params}
-        ).json()
-        return {u["user"]: u for u in data}
-
-    rows = by_user()
+    data = dash_client.get("/dash/metrics/rgu_by_user", params=WINDOW).json()
+    rows = {u["user"]: u for u in data}
     assert rows[_OTHER_USER]["rgu_wasted"] == pytest.approx(
-        _RGU_HOURS_PER_JOB * (0.15 - low_mean)
+        _RGU_HOURS_PER_JOB * (MIN_USAGE - low_mean)
     )
     # The other user's jobs all run at 50 %: none of that waste is theirs.
     assert rows[_USER]["rgu_wasted"] == 0.0
@@ -744,15 +730,6 @@ def test_rgu_by_user_wasted_follows_the_job(dash_client, dash_db):
     usage = dash_client.get("/dash/metrics/rgu_usage", params=WINDOW).json()
     assert sum(r["rgu_wasted"] for r in rows.values()) == pytest.approx(
         sum(r["rgu_wasted"] for r in usage)
-    )
-
-    # min_usage is a request parameter here too: at 60 % every job falls short.
-    rows = by_user(min_usage=0.6)
-    assert rows[_OTHER_USER]["rgu_wasted"] == pytest.approx(
-        _RGU_HOURS_PER_JOB * (0.6 - low_mean)
-    )
-    assert rows[_USER]["rgu_wasted"] == pytest.approx(
-        _RGU_HOURS_PER_JOB * (dash_db.n - 1) * (0.6 - _SM_OCC)
     )
 
 
@@ -2147,37 +2124,33 @@ def test_target_shares_default_sums_the_budgeted_clusters(
 
 # === Day rollup routing =====================================================
 # The bar plots read job_series_day when every bound they ask for is a UTC
-# midnight and min_usage is the stored threshold, job_series otherwise.
+# midnight, job_series otherwise.
 
 _FEBRUARY = (_utc(2, 1), _utc(3, 1))
 
 
 @pytest.mark.parametrize(
-    ("begin", "finish", "period", "min_usage", "covers"),
+    ("begin", "finish", "period", "covers"),
     [
-        pytest.param(*_FEBRUARY, "d", MIN_USAGE, True, id="days"),
-        pytest.param(*_FEBRUARY, "w", MIN_USAGE, True, id="calendar_weeks"),
-        pytest.param(*_FEBRUARY, "m", MIN_USAGE, True, id="calendar_month"),
-        pytest.param(*_FEBRUARY, "3d", MIN_USAGE, True, id="every_3_days"),
-        pytest.param(*_FEBRUARY, None, MIN_USAGE, True, id="one_bucket"),
-        pytest.param(*_FEBRUARY, "h", MIN_USAGE, False, id="hours"),
-        pytest.param(*_FEBRUARY, "36h", MIN_USAGE, False, id="every_36_hours"),
+        pytest.param(*_FEBRUARY, "d", True, id="days"),
+        pytest.param(*_FEBRUARY, "w", True, id="calendar_weeks"),
+        pytest.param(*_FEBRUARY, "m", True, id="calendar_month"),
+        pytest.param(*_FEBRUARY, "3d", True, id="every_3_days"),
+        pytest.param(*_FEBRUARY, None, True, id="one_bucket"),
+        pytest.param(*_FEBRUARY, "h", False, id="hours"),
+        pytest.param(*_FEBRUARY, "36h", False, id="every_36_hours"),
         pytest.param(
             _utc(2, 1) + timedelta(hours=6),
             _utc(3, 1),
             None,
-            MIN_USAGE,
             False,
             id="focus_off_midnight",
         ),
-        pytest.param(*_FEBRUARY, "w", 0.2, False, id="another_threshold"),
     ],
 )
-def test_rollup_covers_whole_days_at_the_stored_threshold(
-    begin, finish, period, min_usage, covers
-):
+def test_rollup_covers_whole_days(begin, finish, period, covers):
     parsed = None if period is None else _parse_period(period)
-    assert _rollup_covers(begin, finish, parsed, min_usage) is covers
+    assert _rollup_covers(begin, finish, parsed) is covers
 
 
 @pytest.mark.parametrize(
@@ -2185,7 +2158,6 @@ def test_rollup_covers_whole_days_at_the_stored_threshold(
     [
         pytest.param({"period": "d"}, True, id="days"),
         pytest.param({"period": "h"}, False, id="hours"),
-        pytest.param({"period": "d", "min_usage": 0.2}, False, id="another_threshold"),
     ],
 )
 def test_rgu_usage_reads_the_rollup_when_it_covers_the_window(

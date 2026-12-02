@@ -548,10 +548,9 @@
   </dialog>
 
   <script>
-    // Minimum expected usage: sent to /rgu_usage as `min_usage` (threshold of
-    // the per-job wasted-RGU shortfall, computed server-side) and shown in the
-    // Critical Waste / Acceptable Idle bar labels. The server's MIN_USAGE: the
-    // threshold its day rollup stores.
+    // Minimum expected usage, the server's MIN_USAGE: the threshold of the
+    // per-job wasted-RGU shortfall (computed server-side), shown in the
+    // Critical Waste / Acceptable Idle bar labels.
     const MIN_USAGE_EXPECTED_PERCENT = {{ min_usage_percent }};
 
     // Below this, usage is critically low: the job table shades those rows a
@@ -3209,11 +3208,11 @@
         case 'heatmap':   return '/dash/metrics/job_times_vs_limit?' + new URLSearchParams({ ...base, ...focusParams });
         // whole=true asks for the range as one bucket, which is what the
         // whole-range view draws; the server then ignores `period`.
-        case 'rgu_usage': return '/dash/metrics/rgu_usage?' + new URLSearchParams({ ...base, period: p.period, min_usage: MIN_USAGE_EXPECTED_PERCENT / 100, ...(rguUsageView === 'whole_range' ? { whole: 'true' } : {}) });
+        case 'rgu_usage': return '/dash/metrics/rgu_usage?' + new URLSearchParams({ ...base, period: p.period, ...(rguUsageView === 'whole_range' ? { whole: 'true' } : {}) });
         case 'density':   return '/dash/metrics/metric_distribution?' + new URLSearchParams({ ...base, ...focusParams });
         case 'jobs':      return jobsURL(p, JOBTABLE_DEFAULTS);
         {% if is_admin %}
-        case 'user_rgu':  return '/dash/metrics/rgu_by_user?' + new URLSearchParams(withAsUser({ start: p.start, end: p.end, min_usage: MIN_USAGE_EXPECTED_PERCENT / 100, ...focusParams }));
+        case 'user_rgu':  return '/dash/metrics/rgu_by_user?' + new URLSearchParams(withAsUser({ start: p.start, end: p.end, ...focusParams }));
         case 'rgu_by_cluster': return '/dash/metrics/rgu_by_cluster?' + new URLSearchParams(withAsUser({ start: p.start, end: p.end, period: p.period, ...(p.user_email ? { user_email: p.user_email } : {}) }));
         // No user_email, no as_user: a target share budgets the jobs of all users.
         case 'target_shares': return '/dash/metrics/target_shares?' + new URLSearchParams({ start: p.start, end: p.end, period: p.period });

@@ -60,9 +60,10 @@ from .sqlmodel import SQLModel
 
 logger = logging.getLogger(__name__)
 
-# The threshold of the stored rgu_hours_wasted, and so the dashboard's
-# default `min_usage`. Changing it requires `sarc db refresh-series-day
-# --rebuild`, like changing USAGE_STAT.
+# The dashboard's minimum expected usage, set by the user guide: a job below
+# it wastes the shortfall (rgu_hours_wasted). A constant, as this table stores
+# the waste: changing it requires `sarc db refresh-series-day --rebuild`, like
+# changing USAGE_STAT.
 MIN_USAGE = 0.15
 
 DAY_SECONDS = 86400.0

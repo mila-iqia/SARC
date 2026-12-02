@@ -556,15 +556,11 @@ def _apply_dash_base(
 
 
 def _rollup_covers(
-    begin_dt: datetime,
-    finish_dt: datetime,
-    period: timedelta | str | None,
-    min_usage: float = MIN_USAGE,
+    begin_dt: datetime, finish_dt: datetime, period: timedelta | str | None
 ) -> bool:
-    """Whether job_series_day can answer: it holds whole UTC days, and waste at
-    MIN_USAGE only. ``period`` None: the window is a single bucket."""
-    if min_usage != MIN_USAGE:
-        return False
+    """Whether job_series_day can answer: it holds whole UTC days, so every
+    bucket bound must be a UTC midnight. ``period`` None: the window is a
+    single bucket."""
     if period is None:
         bounds = [begin_dt, finish_dt]
     else:
@@ -582,7 +578,6 @@ def _dash_measures(
     user_ids: list[int] | None,
     job_states: list[str],
     scope_user_id: int | Literal["admin"],
-    min_usage: float = MIN_USAGE,
 ):
     """The usage of the GPU jobs that ran in the window, as a subquery for the
     plots to sum: the ``usage_measures`` columns, ``rgu_hours_unmeasured``,
@@ -592,7 +587,7 @@ def _dash_measures(
     One row per stored day when job_series_day can answer, per job slice
     otherwise: the same sums either way.
     """
-    if _rollup_covers(begin_dt, finish_dt, period, min_usage):
+    if _rollup_covers(begin_dt, finish_dt, period):
         return _day_measures(
             begin_dt,
             finish_dt,
@@ -603,14 +598,7 @@ def _dash_measures(
             scope_user_id,
         )
     return _job_measures(
-        begin_dt,
-        finish_dt,
-        period,
-        cluster_ids,
-        user_ids,
-        job_states,
-        scope_user_id,
-        min_usage,
+        begin_dt, finish_dt, period, cluster_ids, user_ids, job_states, scope_user_id
     )
 
 
@@ -622,7 +610,6 @@ def _job_measures(
     user_ids: list[int] | None,
     job_states: list[str],
     scope_user_id: int | Literal["admin"],
-    min_usage: float,
 ):
     """``_dash_measures`` from job_series: one row per job slice."""
     window = (begin_dt.timestamp(), finish_dt.timestamp())
@@ -636,7 +623,7 @@ def _job_measures(
     rgu_hours = col(JobSeriesTable.allocated_rgu_drac) * overlap_hours(
         JobSeriesTable, slice_bounds
     )
-    measures = usage_measures(rgu_hours, min_usage)
+    measures = usage_measures(rgu_hours, MIN_USAGE)
     columns += [expr.label(name) for name, expr in measures.items()]
     unmeasured = measures["rgu_hours"] - measures["rgu_hours_measured"]
     columns.append(unmeasured.label("rgu_hours_unmeasured"))
@@ -1157,7 +1144,6 @@ def metrics_rgu_usage(
     clusters: list[str] = Query(default=[]),
     user_email: str | None = Query(default=None),
     job_states: list[str] = Query(default=[]),
-    min_usage: float = Query(default=MIN_USAGE, ge=0.0, le=1.0),
     whole: bool = Query(default=False),
     sess: Session = Depends(session_dep),
 ):
@@ -1166,8 +1152,8 @@ def metrics_rgu_usage(
     Over GPU jobs *running* in each ``period`` bucket, each charged only for the
     time it spent there: ``rgu_allocated`` = SUM(rgu * hours in the bucket);
     ``rgu_used`` = the same scaled by each job's mean usage metric;
-    ``rgu_wasted`` = the per-job shortfall below ``min_usage`` (SUM of
-    rgu_hours * (min_usage - mean) over measured jobs with mean < min_usage).
+    ``rgu_wasted`` = the per-job shortfall below MIN_USAGE (SUM of
+    rgu_hours * (MIN_USAGE - mean) over measured jobs with mean < MIN_USAGE).
     Returns one row per bucket.
 
     ``whole=true`` returns the range as a single bucket instead, and ``period``
@@ -1205,14 +1191,7 @@ def metrics_rgu_usage(
     # per-period bars, the whole-range view and a period change all tell the
     # same story.
     measures = _dash_measures(
-        begin_dt,
-        finish_dt,
-        parsed,
-        cluster_ids,
-        user_ids,
-        job_states,
-        scope_user_id,
-        min_usage,
+        begin_dt, finish_dt, parsed, cluster_ids, user_ids, job_states, scope_user_id
     )
     query = (
         select(
@@ -1596,7 +1575,6 @@ def metrics_rgu_by_user(
     clusters: list[str] = Query(default=[]),
     user_email: str | None = Query(default=None),
     job_states: list[str] = Query(default=[]),
-    min_usage: float = Query(default=MIN_USAGE, ge=0.0, le=1.0),
     focus_start: datetime | None = Query(default=None),
     focus_end: datetime | None = Query(default=None),
     sess: Session = Depends(session_dep),
@@ -1605,7 +1583,7 @@ def metrics_rgu_by_user(
 
     Same pro-rated RGU.h measure as /rgu_usage, summed per user email
     (requested = SUM(rgu * hours in the window); used = scaled by the mean usage
-    metric; ``rgu_wasted`` = the same per-job shortfall below ``min_usage``,
+    metric; ``rgu_wasted`` = the same per-job shortfall below MIN_USAGE,
     so a user's critical waste reads the same here as in the bars). The window
     is one bucket here, so the totals match what the per-bucket plots add up to.
     Sorted by descending requested RGU.h.
@@ -1620,14 +1598,7 @@ def metrics_rgu_by_user(
     # joining users over the whole window to group by email string cost more
     # than this second tiny query.
     measures = _dash_measures(
-        begin_dt,
-        finish_dt,
-        None,
-        cluster_ids,
-        user_ids,
-        job_states,
-        scope_user_id,
-        min_usage,
+        begin_dt, finish_dt, None, cluster_ids, user_ids, job_states, scope_user_id
     )
     rgu_requested_sum = func.sum(measures.c.rgu_hours).label("rgu_requested")
     query = (
