@@ -1,4 +1,4 @@
-"""`job_series_day` -- job_series rolled up by UTC day, for the bar plots.
+"""`job_series_day` -- job_series rolled up by UTC day, for the dashboard bar plots.
 
 One row per UTC day x (cluster, user, job state, account) of the GPU jobs
 (`ELIGIBILITY`), holding the `usage_measures` sums of their slices that ran
@@ -123,8 +123,11 @@ job_series_day_stale = Table(
 # -- SQL functions and triggers ---------------------------------------------- #
 
 # The UTC days a run [start, start + elapsed) spends time in; none for a run
-# that never started or lasted no time. Spelled in epoch seconds like
-# overlap_hours, so a day is listed exactly when its share of the run is > 0.
+# that never started or lasted no time: its start's UTC date, then one more
+# day per midnight it crosses (ceil - 1, so that a run ending exactly at
+# midnight does not list the next day). extract(epoch from a time) counts the
+# seconds since midnight. 'UTC' spelled out: the triggers run in the writer's
+# session, whatever its TimeZone.
 SLURM_JOB_DAYS_SIGNATURE = (
     "slurm_job_days(job_start timestamptz, job_elapsed double precision)"
 )
@@ -134,11 +137,11 @@ language sql
 immutable
 parallel safe
 as $$
-    select date '1970-01-01' + day
+    select (job_start at time zone 'UTC')::date + n
       from generate_series(
-               floor(extract(epoch from job_start) / 86400)::int,
-               ceil((extract(epoch from job_start) + job_elapsed) / 86400)::int - 1
-           ) as day
+               0,
+               ceil((extract(epoch from (job_start at time zone 'UTC')::time) + job_elapsed) / 86400)::int - 1
+           ) as n
      where job_elapsed > 0
 $$
 """

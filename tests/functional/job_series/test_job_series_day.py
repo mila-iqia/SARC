@@ -137,6 +137,18 @@ def test_slurm_job_days(empty_read_write_db: Session, start, hours, days):
     assert sorted(row[0] for row in rows) == days
 
 
+def test_slurm_job_days_ignores_the_session_time_zone(empty_read_write_db: Session):
+    """The triggers run in the writer's session, whatever its TimeZone: 02:00
+    UTC on the 15th is still the 14th in Montreal."""
+    conn = empty_read_write_db.connection()
+    conn.execute(text("SET LOCAL timezone = 'America/Montreal'"))
+    rows = conn.execute(
+        text("SELECT slurm_job_days(:start, :elapsed)"),
+        {"start": datetime(2023, 2, 15, 2, tzinfo=UTC), "elapsed": 2 * 3600.0},
+    ).all()
+    assert [row[0] for row in rows] == [date(2023, 2, 15)]
+
+
 def test_a_change_marks_the_days_before_and_after_it(
     read_write_db: Session, gpu_jobs: list[int]
 ):

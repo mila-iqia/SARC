@@ -37,11 +37,11 @@ language sql
 immutable
 parallel safe
 as $$
-    select date '1970-01-01' + day
+    select (job_start at time zone 'UTC')::date + n
       from generate_series(
-               floor(extract(epoch from job_start) / 86400)::int,
-               ceil((extract(epoch from job_start) + job_elapsed) / 86400)::int - 1
-           ) as day
+               0,
+               ceil((extract(epoch from (job_start at time zone 'UTC')::time) + job_elapsed) / 86400)::int - 1
+           ) as n
      where job_elapsed > 0
 $$
 """,
