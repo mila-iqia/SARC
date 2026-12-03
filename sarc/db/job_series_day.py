@@ -311,6 +311,7 @@ def refresh_job_series_day() -> int:
 
     started = time.monotonic()
     stale = job_series_day_stale
+    logger.info("job_series_day: refreshing...")
     with config.db.session() as sess:
         conn = sess.connection()
         conn.execute(select(func.pg_advisory_xact_lock(_REFRESH_LOCK)))
@@ -345,6 +346,7 @@ def rebuild_job_series_day() -> None:
     from sarc.config import config
 
     started = time.monotonic()
+    logger.info("job_series_day: rebuilding...")
     with config.db.session() as sess:
         conn = sess.connection()
         conn.execute(select(func.pg_advisory_xact_lock(_REFRESH_LOCK)))
