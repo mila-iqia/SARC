@@ -30,15 +30,16 @@ Backfill and repair: `job_series_backfill_sql()` / `sarc db backfill-series`
 (idempotent, `ON CONFLICT DO NOTHING` so it can run concurrently with the
 triggers).
 
-Columns are denormalized to what the window *scans* need (the covering
-indexes' INCLUDE lists); everything else is reached by PK (a 50-row page) or
-by the indexed lookups /v0 filters use. The GPU-only covering indexes are
-partial on `ELIGIBILITY` -- the population every /dash panel reads.
+The /dash window scans find their jobs through `ix_job_series_end` and
+`ix_job_series_user`, partial on `ELIGIBILITY` -- the population every panel
+reads. These indexes hold no other column, so each job found is read from
+the table itself; the bar plots avoid that read when the day rollup of this
+table can answer (sarc/db/job_series_day.py).
 """
 
 from typing import Any
 
-from sqlalchemy import Index, and_, text
+from sqlalchemy import Index, and_, case, literal_column, text
 from sqlalchemy.dialects.postgresql import JSONB, aggregate_order_by
 from sqlmodel import BIGINT, JSON, Field, col, func, select
 
@@ -68,10 +69,17 @@ DASH_STATS: dict[str, tuple[str, str]] = {
 CPU_STAT = "cpu_utilization"
 CPU_MEAN_COLUMN = "cpu_utilization_mean"
 
+
 # The population every /dash panel reads: a GPU job whose RGU is computable.
 # Exactly the old `_gpu_only` predicate plus the gpurgudb join the old view
 # made with the same effect (a missing weight reads NULL everywhere).
-ELIGIBILITY = "allocated_gres_gpu > 0 AND gpu_type_rgu_drac IS NOT NULL"
+def eligibility(record: str = "") -> str:
+    """The predicate as SQL text, over ``record``'s columns (``"new."`` in a
+    trigger)."""
+    return f"{record}allocated_gres_gpu > 0 AND {record}gpu_type_rgu_drac IS NOT NULL"
+
+
+ELIGIBILITY = eligibility()
 
 # slurm_jobs columns mirrored verbatim. `id` maps to job_db_id; the
 # scraper-internal latest_scraped_* bookkeeping is not part of the view.
@@ -114,25 +122,6 @@ ALL_VALUE_COLUMNS = [
     *RGU_COLUMNS,
     *COST_COLUMNS,
     *PIVOT_COLUMNS,
-]
-
-# The columns the dash window scans read; the GPU-partial covering indexes'
-# INCLUDE. Everything else on the table is reached by PK (a page of rows) or
-# by the plain v0/notification indexes.
-COVERING = [
-    "job_db_id",
-    "start_time",
-    "elapsed_time",
-    "allocated_rgu_drac",
-    "cluster_id",
-    "sarc_user_id",
-    "job_state",
-    "job_id",
-    "submit_time",
-    "harmonized_gpu_type",
-    "requested_gres_gpu",
-    "allocated_billing",
-    *[c for pair in DASH_STATS.values() for c in pair],
 ]
 
 
@@ -445,14 +434,13 @@ class JobSeriesTable(SQLModel, table=True):
     population is the `ELIGIBILITY` subset the partial indexes cover). Trigger-
     maintained; written only by the triggers and `job_series_backfill_sql()`.
 
-    The three GPU-partial covering indexes serve every /dash window scan
-    (window by run end, by user, range by submit_time) as parallel index-only
-    scans; `ix_job_series_end_stats` exists only so ANALYZE collects a
-    histogram for the `slurm_job_end(...)` expression (a partial index's
-    expression stats aren't used to plan a scan of itself -- see the same trick
-    on slurm_jobs). The plain indexes cover /v0's and the notifications'
-    filters (windowed paging by submit/end time, single-job lookups, per-user
-    and per-email filters).
+    The two GPU-partial indexes find the jobs of a /dash window by run end,
+    for all users or for one; `ix_job_series_end_stats` exists only so
+    ANALYZE collects a histogram for the `slurm_job_end(...)` expression (a
+    partial index's expression stats aren't used to plan a scan of itself --
+    see the same trick on slurm_jobs). The plain indexes cover /v0's and the
+    notifications' filters (windowed paging by submit/end time, single-job
+    lookups, per-user and per-email filters).
     """
 
     __tablename__ = "job_series"
@@ -888,3 +876,62 @@ def overlap_hours(cols, interval: tuple[Any, Any], *other_intervals: tuple[Any, 
     lows = [interval[0], *(other[0] for other in other_intervals)]
     highs = [interval[1], *(other[1] for other in other_intervals)]
     return (func.least(end, *highs) - func.greatest(start, *lows)) / 3600.0
+
+
+def rgu_hours_slice(interval: tuple[Any, Any], *other_intervals: tuple[Any, Any]):
+    """The job's RGU-hours inside the intervals (as in ``overlap_hours``), as a
+    LATERAL ``slice`` with one column, ``rgu_hours``: spelled once in the SQL,
+    then read by name in every sum. Join it after the tables the intervals
+    read. Postgres inlines it: the plan is the same as with the expression
+    repeated."""
+    rgu_hours = col(JobSeriesTable.allocated_rgu_drac) * overlap_hours(
+        JobSeriesTable, interval, *other_intervals
+    )
+    # A LATERAL, not a label: a SELECT cannot reuse its own column aliases.
+    # correlate_except(None): every table it reads is the outer query's.
+    return select(rgu_hours.label("rgu_hours")).correlate_except(None).lateral("slice")
+
+
+# --------------------------------------------------------------------------- #
+# Usage: the share of a job's RGU-hours its GPUs used
+# --------------------------------------------------------------------------- #
+
+# The statistic read as GPU usage. `usage_metric` and the *_gpu_waste columns
+# freeze the same choice, and job_series_day stores measures built on it.
+USAGE_STAT = "gpu_sm_occupancy"
+
+_NAN = literal_column("'NaN'::float8")
+
+
+def is_real(expr):
+    """SQL predicate: ``expr`` is a measurement, neither NULL nor NaN.
+
+    ``expr = expr`` would not do: on Postgres, NaN = NaN.
+    """
+    return and_(expr.is_not(None), expr != _NAN)
+
+
+def usage_measures(rgu_hours, min_usage: float) -> dict[str, Any]:
+    """``rgu_hours``, the RGU-hours of a job slice, split by the job's usage:
+    the SQL expressions the bar plots sum, by name.
+
+    A job whose `USAGE_STAT` mean is not real adds nothing to
+    ``rgu_hours_measured`` nor ``rgu_hours_used`` (likewise for the max
+    columns): a missing measurement, not an unused GPU. ``rgu_hours_wasted``
+    is the shortfall below ``min_usage``, so a job above it adds 0 instead of
+    making up for another's waste.
+    """
+    mean_column, max_column = DASH_STATS[USAGE_STAT]
+    mean = getattr(JobSeriesTable, mean_column)
+    peak = getattr(JobSeriesTable, max_column)
+    shortfall = and_(is_real(mean), mean < min_usage)
+    return {
+        "rgu_hours": rgu_hours,
+        "rgu_hours_measured": case((is_real(mean), rgu_hours), else_=0.0),
+        "rgu_hours_used": case((is_real(mean), rgu_hours * mean), else_=0.0),
+        "rgu_hours_wasted": case(
+            (shortfall, rgu_hours * (min_usage - mean)), else_=0.0
+        ),
+        "rgu_hours_max_measured": case((is_real(peak), rgu_hours), else_=0.0),
+        "rgu_hours_max_used": case((is_real(peak), rgu_hours * peak), else_=0.0),
+    }

@@ -24,6 +24,7 @@ from alembic import command
 from sarc.config import config, get_db_user
 from sarc.db import init_insert
 from sarc.db.cluster import SlurmClusterDB
+from sarc.db.job_series_day import refresh_job_series_day
 from tests.db.factory import extend_clusters
 
 _tracer_provider = TracerProvider()
@@ -278,6 +279,8 @@ class DbConfiguration:
             init_insert()
             if not self.empty:
                 self._fill(config.db)
+                # As the writers of job data do once done.
+                refresh_job_series_day()
             # Do not leave pooled connections behind: CREATE DATABASE ...
             # TEMPLATE refuses to clone a database that has other sessions.
             config.db.engine.dispose()

@@ -13,6 +13,8 @@ erDiagram
     users ||--|{ matchingid : user_id
     users ||--|{ membertypedb : user_id
     clusters ||--|{ nodegpumappingdb : cluster_id
+    notification_messages ||--o{ notification_feedback : message_id
+    users ||--|{ notification_messages : user_id
     clusters ||--|{ slurm_jobs : cluster_id
     slurm_jobs }o--|| gpurgudb : "harmonized_gpu_type → name"
     users ||--|{ slurm_jobs : sarc_user_id
@@ -24,6 +26,16 @@ erDiagram
     users ||--|{ user_supervisors : user_id
     healthcheckstatedb {
         integer id PK
+    }
+    job_series_day {
+        date day PK
+        integer cluster_id PK
+        integer sarc_user_id PK
+        varchar_13 job_state PK
+        varchar account PK
+    }
+    job_series_day_stale {
+
     }
     parsedates {
         varchar name PK

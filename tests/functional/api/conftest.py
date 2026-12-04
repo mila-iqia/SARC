@@ -26,9 +26,21 @@ def oauth_mock(oauth_port):
         yield oauth
 
 
+def _refreshed_session():
+    """``session_dep`` behind a job_series_day refresh. In production the
+    writers refresh the rollup after their writes; tests write through plain
+    sessions, so each /dash request refreshes it first."""
+    from sarc.api.metrics import session_dep
+    from sarc.db.job_series_day import refresh_job_series_day
+
+    refresh_job_series_day()
+    yield from session_dep()
+
+
 @pytest.fixture(scope="function")
 def app(oauth_mock, oauth_port):
     from sarc.api.metrics import router as metrics_router
+    from sarc.api.metrics import session_dep
     from sarc.api.reports import browser_router as reports_browser_router
     from sarc.api.reports import router as reports_router
     from sarc.api.slack import router as slack_router
@@ -52,6 +64,7 @@ def app(oauth_mock, oauth_port):
         # The /dash router shares the same OAuth gate (Depends(requestor)); mount
         # it here so test_metrics can reuse app.client(email) for the three roles.
         app.include_router(metrics_router)
+        app.dependency_overrides[session_dep] = _refreshed_session
         # Public report uploads (no auth gate) and the admin-only /reports
         # browse interface, exercised by test_upload_report and
         # test_reports_browser.

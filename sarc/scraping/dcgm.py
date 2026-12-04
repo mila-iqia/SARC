@@ -27,7 +27,7 @@ DEFAULT_MIN_POWER_MW = 100_000.0
 
 # Postgres float8 literals: NaN sorts *above* every value, so `>= floor`
 # alone would match NaN rows. Compared as literals (not bind parameters),
-# same trick as sarc.api.metrics._is_real which sidesteps pg8000 quirks.
+# same trick as sarc.db.job_series.is_real which sidesteps pg8000 quirks.
 _NAN_LITERAL = literal_column("'NaN'::float8")
 _INFINITY_LITERAL = literal_column("'Infinity'::float8")
 
