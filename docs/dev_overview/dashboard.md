@@ -1,9 +1,10 @@
 # Dashboard
 
 The Compute Utilization Dashboard, at `/dash/metrics`, shows how much GPU
-compute each user and cluster was allocated, and how much of it was used. This
-page explains how it is built and why it counts what it counts. For users, see
-the [user guide](https://docs.mila.quebec/userguides/compute_utilization_guidelines/dashboard/).
+compute each user and cluster was allocated, and how much of it was used. It
+is made of *tiles*, each a chart or a table. This page explains how it is
+built and why it counts what it counts. For users, see the
+[user guide](https://docs.mila.quebec/userguides/compute_utilization_guidelines/dashboard/).
 
 ## Building blocks
 
@@ -14,6 +15,8 @@ the [user guide](https://docs.mila.quebec/userguides/compute_utilization_guideli
 | One ready-made row per job: user, cluster, RGU, usage | `job_series` (`sarc/db/job_series.py`) |
 | Per-day totals, for the bar plots | `job_series_day` (`sarc/db/job_series_day.py`) |
 
+Both tables are described in [Database tables](db_tables.md).
+
 The endpoints are left out of the OpenAPI schema: their only client is the page.
 
 **Access.** Every request goes through the OAuth login. A user sees only their
@@ -22,23 +25,36 @@ preview the dashboard as a given user (`?as_user=<email>`). The backend does
 the scoping, not the page. Only `/target_shares` refuses non-admins; the
 endpoints behind the other admin tiles just scope their data like the rest.
 
-## What every plot counts
+## RGU
 
 **RGU** (Reference GPU Unit) is a weight per GPU model that puts different
 GPUs on one scale. A job's RGU is its allocated GPU count times the weight of
 its GPU type; **RGU·h** is RGU times hours.
 
-The `gpurgudb` table keeps two weights per GPU type:
+The `gpurgudb` table keeps two weights per GPU type. They can differ only for
+MIG slices, the parts of a GPU split into several smaller ones:
 
-- `rgu`, the Mila weight, which weighs a MIG slice (part of a split GPU) as a
-  share of its GPU;
-- `drac_rgu`, the DRAC weight: the value DRAC sets for a MIG slice, where it
-  sets one (`sarc/client/rgumetrics.py`), and the Mila weight everywhere else.
+- `rgu`, the Mila weight, weighs a MIG slice as a share of its GPU;
+- `drac_rgu`, the DRAC weight, takes the value DRAC sets for a MIG slice,
+  where it sets one, and the Mila weight everywhere else. DRAC (the Digital
+  Research Alliance of Canada) runs the national clusters; its values are in
+  `sarc/client/rgumetrics.py`.
 
 The dashboard and the usage notifications use `drac_rgu` only, on every
 cluster, Mila clusters included (the `*_rgu_drac` and cost columns of
-`job_series`). SARC also monitors usage and waste on the DRAC clusters, and its
+`job_series`). SARC monitors usage and waste on the DRAC clusters, and its
 figures should come as close as possible to those DRAC would compute.
+
+**Physical RGU, not billing.** The RGU comes from the GPU count. The Slurm
+`billing` also counts the CPUs and memory a job reserves: it is the unit in
+which Slurm charges an account for its usage, to set the priority of its jobs
+(fair-share). On Mila it often exceeds the GPU count, and on the DRAC clusters
+it is in another unit, which SARC converted back with the per-GPU billing
+found in the `slurm.conf` of each cluster. That conversion left a job without
+RGU whenever its GPU type had no billing entry, and tied the figures to the
+billing setup of each cluster rather than to the GPUs used.
+
+## What every plot counts
 
 - **Same jobs everywhere: GPU jobs with a known RGU.** That is,
   `allocated_gres_gpu > 0` and a weight for the GPU type (`ELIGIBILITY` in
@@ -47,9 +63,10 @@ figures should come as close as possible to those DRAC would compute.
 - **Time is pro-rated.** A job counts in each period for the time it ran in
   it, and a window takes every job that ran in it, whatever its submit date.
   Otherwise a three-week job would fill one weekly bar, and the first bar of
-  a range would miss the jobs submitted before it. A run ends at
-  `start_time + elapsed_time`, not at `end_time`, so its slices add up to the
-  `elapsed_time` the cost columns use. A job that never ran counts nowhere.
+  a range would miss the jobs submitted before it. A run, one execution of a
+  job (a requeued job has several), ends at `start_time + elapsed_time`, not
+  at `end_time`, so its slices add up to the `elapsed_time` the cost columns
+  use. A job that never ran counts nowhere.
 - **Two exceptions, on purpose:** the *submitted* view of the job counts and
   the two time-limit heatmaps select jobs by submit time. They describe jobs,
   not a slice of time.
@@ -78,19 +95,13 @@ utilization and 100 % SM active, but 25 % SM occupancy: only occupancy shows
 that three quarters of each SM stay empty. It measures how much of the GPU a
 job fills, not how efficient its computations are.
 
-- **Physical RGU, not billing.** The RGU comes from the GPU count. The Slurm
-  `billing` also counts the CPUs and memory a job reserves (it is a
-  fair-share unit): on Mila it often exceeds the GPU count, and on the DRAC
-  clusters it is in another unit, which SARC converted back with the per-GPU
-  billing found in the `slurm.conf` of each cluster. That conversion left a
-  job without RGU whenever its GPU type had no billing entry, and tied the
-  figures to the billing setup of each cluster rather than to the GPUs used.
-- **No data is not zero.** A job without a usage measurement (NULL or NaN)
-  adds to the allocated total and to *No data*, never to used or unused. A
-  job on a node in NVML mode always lands in *No data*: it has no SM
-  occupancy. The false zeros SARC detects, from blocked DCGM profiling
-  counters, are dropped at parse time: such a job lands in *No data*, not in
-  unused (see [Data corrections](data_corrections.md)).
+**No data is not zero.** A job without a usage measurement (NULL or NaN) adds
+to the allocated total and to *No data*, never to used or unused. A job on a
+node in NVML mode always lands in *No data*: the GPU metrics of such a node
+come from NVML, which gives no SM occupancy. The false zeros SARC detects,
+from blocked DCGM profiling counters, are dropped at parse time: such a job
+lands in *No data*, not in unused. [Data corrections](data_corrections.md)
+explains the two modes, NVML and DCGM, and these false zeros.
 
 The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 
@@ -100,6 +111,9 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 | Critical waste | RGU·h × (15 % − usage), when usage is below 15 % |
 | Acceptable idle | the rest of the measured RGU·h |
 | No data | the RGU·h of jobs without a measurement |
+
+For example, a job of 100 RGU·h at 10 % usage splits into Used 10, Critical
+waste 5 (100 × (15 % − 10 %)) and Acceptable idle 85.
 
 - Critical waste is computed job by job, then summed: a job above 15 % does
   not make up for the waste of another.
@@ -143,13 +157,15 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 - **Job counts.** In the *running* view, a job counts once in every period it
   ran in, so the counts do not add up to a number of jobs; the *submitted*
   view counts each job once.
-- **RGU vs target share.** A target share is the GPU budget of a cluster.
+- **RGU vs target share.** A target share is the GPU budget of a cluster, or
+  of one allocation on it (a compute grant to a group).
   - It comes from the CSV named by the `target_shares` key of the config:
     `data/allocations.csv` in this repository, by default and in production.
     `init_insert()` loads it, so a budget change ships with a deploy.
   - A job counts against it when its account is the allocation name or
     `<name>_gpu`; a budget without allocation name takes the whole cluster.
-  - The target of a period is `rgu_year` × the hours of its overlap with the
+  - `rgu_year`, despite its name, is a number of RGUs (RGU-years per year).
+    The target of a period is `rgu_year` × the hours of its overlap with the
     period of the share, budget days starting at midnight UTC. A period
     outside every share has no target (null, not 0).
 - **RGU by cluster.** Each cluster keeps its color whatever the filters
@@ -161,25 +177,26 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
   same transaction as each write. The view it replaced redid the joins at
   every read. The JSON `statistics` column was dropped for the same reason:
   do not add it back.
-- **Finding the jobs of a window** goes through two partial indexes on the
-  end of the run, `slurm_job_end(start_time, elapsed_time)`, restricted to the
-  jobs every plot reads. `ran_between()` must keep its exact form for Postgres
-  to use them. The submitted counts and the heatmaps select on submit time
-  instead, through `ix_job_series_submit_time`; the bar plots that read the
-  rollup (below) use neither.
-- **`job_series_day`** sums the jobs per UTC day, cluster, user, job state and
-  account. The bar plots read it when every period bound is a UTC midnight
-  (`_rollup_covers`), `job_series` otherwise (hourly periods, for instance).
-- **Keeping it fresh.** Triggers on `job_series` only mark the (day, user)
-  pairs a write touches; a refresh recomputes those pairs from `job_series`.
+- **Finding the jobs of a window** goes through two indexes on the end of the
+  run, `slurm_job_end(start_time, elapsed_time)`. Both are partial: they hold
+  only the jobs every plot reads. `ran_between()` must keep its exact form for
+  Postgres to use them. The submitted counts and the heatmaps select on submit
+  time instead, through `ix_job_series_submit_time`; the bar plots that read
+  `job_series_day` (below) use neither.
+- **`job_series_day`** is a rollup, a table of precomputed totals: it sums the
+  jobs per UTC day, cluster, user, job state and account. The bar plots read
+  it when every period bound is a UTC midnight (`_rollup_covers`),
+  `job_series` otherwise (hourly periods, for instance).
+- **Keeping it fresh.** The rollup lags `job_series` until a refresh, which
   `sarc parse jobs|prometheus`, `init_insert()` and `sarc db backfill-series`
-  run one; until then the rollup lags. After any other write to job data, run
-  `sarc db refresh-series-day`; add `--rebuild`, which recomputes the whole
-  table, after changing `MIN_USAGE` or `USAGE_STAT`.
+  run ([Database tables](db_tables.md) explains how). After any other write to
+  job data, run `sarc db refresh-series-day`; add `--rebuild`, which
+  recomputes the whole table, after changing `MIN_USAGE` or `USAGE_STAT`.
 - **Job table.** A page of job ids is sorted on `job_series` alone, and the
   display columns are joined afterwards. The total is a separate query, which
   Postgres can run in parallel.
-- Each request raises `work_mem` to 32 MB for its own transaction only.
+- Each request raises `work_mem`, the memory Postgres may use for a sort or a
+  hash table before writing to disk, to 32 MB for its own transaction only.
   `sarc parse jobs|prometheus` ends with a VACUUM and ANALYZE
   (`sarc/db/maintenance.py`).
 
