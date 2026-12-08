@@ -1,21 +1,18 @@
-# DB initialisation
+This documents some command you will need to arrange to run wherever you deploy SARC.
 
-There are a few steps to create a new database.
+# database maintenance
 
-1.  Setup the database structure:  
-    `SARC_CONFIG=config_file.yaml alembic upgrade head`
-2.  Import initial data from the config:  
-    `SARC_CONFIG=config_file.yaml python -m sarc.db`
-3.  (optional) Import the slurmconfig cache  
-    `SARC_CONFIG=config_file.yaml sarc parse slurmconfig`
-4.  (optional) Import the users cache  
-    `SARC_CONFIG=config_file.yaml sarc parse users`
-5.  (optional) Import the jobs cache (needs users, and ideally slurmconfig)  
-    `SARC_CONFIG=config_file.yaml sarc parse jobs`
-6.  (optional) Import the prometheus cache (needs jobs)  
-    `SARC_CONFIG=config_file.yaml sarc parse prometheus`
+Whenever you update the code of the application you need to run:
 
-If you just want to play around with test data, the first two steps are enough.
+`SARC_CONFIG=config_file.yaml alembic upgrade head`
+
+to update the database structure and make sure it matches with the running code. Downgrading the SARC code with a live database is not supported. If you ever need to downgrade the code, drop the database a re-create it from the caches by re-running all the parse operations.
+
+In addition, whenever you update the code OR the config, you should run
+
+`SARC_CONFIG=config_file.yaml python -m sarc.db`
+
+to import some of the config data in the database (clusters, RGU reference, ...). Skipping this step can break some other operations in strange ways.
 
 # fetch and parse split
 

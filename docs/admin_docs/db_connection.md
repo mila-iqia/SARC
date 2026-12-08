@@ -6,12 +6,6 @@ If you want to query the SARC data, you can either use the REST API with your us
 
 It means that if you want direct DB access you need to have GCP credentials.
 
-# Testing or prototyping
-
-If you just want to test or prototype something based on the SARC database, you can run postgresql on your machine and setup the db structure there. You will then have full read-write access and can do what you want.
-
-See [DB initialisation](cli_db.md) for reference.
-
 # Read access to SQL with a SQL client (like BeeKeeper studio for example)
 
 You can use a local SQL GUI to read SQL data; first, launch `cloud-sql-proxy`

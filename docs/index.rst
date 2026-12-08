@@ -8,3 +8,4 @@ Welcome to SARC's documentation!
    README
    api
    dev_overview/README
+   admin_docs/README
