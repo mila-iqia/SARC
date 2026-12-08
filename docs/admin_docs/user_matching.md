@@ -2,7 +2,7 @@
 > Prerequisites:
 >
 > - [new DRAC users imported into the database](drac_user_import.md)
-> - [functional SQL connection to the DB (read-only)](db_connection.md)
+> - A read-only connection to the database (How to do this depends on your deployment setup)
 
 # manual user matching file principle
 

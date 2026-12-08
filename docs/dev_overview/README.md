@@ -15,7 +15,6 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 :hidden:
 :maxdepth: 1
 
-connections_diagram
 db_tables
 usage_notifications
 ```

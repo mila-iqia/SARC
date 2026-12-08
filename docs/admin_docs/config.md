@@ -1,4 +1,4 @@
-## Config reference
+# Config reference
 
 It contains links and configuration infos for various purpose:
 
@@ -12,7 +12,7 @@ It contains links and configuration infos for various purpose:
 
 see [sarc-ref.yaml](../../config/sarc-ref.yaml) for reference.
 
-# Encryption
+## Encryption
 
 Some fields contains secrets and are marked as encrypted in the config code. They will be read as plain-text if provided as such so make sure to run:
 
@@ -20,7 +20,7 @@ Some fields contains secrets and are marked as encrypted in the config code. The
 
 to actually encrypt the secrets in the config file before exposing the config after edits.
 
-# Changing the master password
+### Changing the master password
 
 `sarc encrypt rotate` re-encrypts a config and everything encrypted with the same master password using a new password:
 

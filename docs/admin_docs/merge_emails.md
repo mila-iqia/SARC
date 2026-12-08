@@ -22,4 +22,4 @@ Add the pair to the mapping file with `sarc encrypt append`:
 sarc encrypt append --path <config>/patches/scraping/mapping.json --key <old-email> --value <new-email>
 ```
 
-This requires a valid [configuration file](config_file.md) and the encryption password available in the environment.
+This requires a valid [configuration file](config.md) and the encryption password available in the environment.
