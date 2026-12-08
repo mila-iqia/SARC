@@ -19,12 +19,6 @@ Both tables are described in [Database tables](db_tables.md).
 
 The endpoints are left out of the OpenAPI schema: their only client is the page.
 
-**Access.** Every request goes through the OAuth login. A user sees only their
-own jobs. An admin sees all jobs, gets more tiles, can arrange them, and can
-preview the dashboard as a given user (`?as_user=<email>`). The backend does
-the scoping, not the page. Only `/target_shares` refuses non-admins; the
-endpoints behind the other admin tiles just scope their data like the rest.
-
 ## RGU
 
 **RGU** (Reference GPU Unit) is a weight per GPU model that puts different
@@ -67,9 +61,8 @@ billing setup of each cluster rather than to the GPUs used.
   job (a requeued job has several), ends at `start_time + elapsed_time`, not
   at `end_time`, so its slices add up to the `elapsed_time` the cost columns
   use. A job that never ran counts nowhere.
-- **Two exceptions, on purpose:** the *submitted* view of the job counts and
-  the two time-limit heatmaps select jobs by submit time. They describe jobs,
-  not a slice of time.
+- **Two exceptions, on purpose:** two views select jobs by submit time
+  instead (see [Tiles](#tiles)). They describe jobs, not a slice of time.
 - **UTC, half-open windows.** A window runs from midnight UTC of its start
   date to midnight UTC of its end date, end excluded. Period bounds are
   computed once in Python (`_iter_buckets`) and handed to SQL, so they do not
@@ -80,9 +73,9 @@ billing setup of each cluster rather than to the GPUs used.
 ## Usage and waste
 
 The usage of a job is its mean **SM occupancy** (`USAGE_STAT`). It decides
-everything the dashboard calls used or unused, the job table colors and the
-underusage notifications, and no page option changes it. The job table shows
-it next to two less strict GPU metrics:
+everything the dashboard calls used or unused, as well as the underusage
+notifications; no page option changes it. It is the strictest of three GPU
+metrics:
 
 | Metric | Measures |
 |---|---|
@@ -95,17 +88,9 @@ utilization and 100 % SM active, but 25 % SM occupancy: only occupancy shows
 that three quarters of each SM stay empty. It measures how much of the GPU a
 job fills, not how efficient its computations are.
 
-**No data is not zero.** A job without a usage measurement (NULL or NaN) adds
-to the allocated total and to *No data*, never to used or unused. A job on a
-node in NVML mode always lands in *No data*: the GPU metrics of such a node
-come from NVML, which gives no SM occupancy. The false zeros SARC detects,
-from blocked DCGM profiling counters, are dropped at parse time: such a job
-lands in *No data*, not in unused. [Data corrections](data_corrections.md)
-explains the two modes, NVML and DCGM, and these false zeros.
+The dashboard splits the RGU·h of each job into four efficiency levels:
 
-The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
-
-| Segment | Per job |
+| Level | Per job |
 |---|---|
 | Used | RGU·h × usage |
 | Critical waste | RGU·h × (15 % − usage), when usage is below 15 % |
@@ -115,16 +100,20 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 For example, a job of 100 RGU·h at 10 % usage splits into Used 10, Critical
 waste 5 (100 × (15 % − 10 %)) and Acceptable idle 85.
 
+**No data is not zero.** A job without a usage measurement (NULL or NaN) adds
+to the allocated total and to *No data*, never to used or unused. A job on a
+node in NVML mode always lands in *No data*: the GPU metrics of such a node
+come from NVML, which gives no SM occupancy. The false zeros SARC detects,
+from blocked DCGM profiling counters, are dropped at parse time: such a job
+lands in *No data*, not in unused. [Data corrections](data_corrections.md)
+explains the two modes, NVML and DCGM, and these false zeros.
+
 - Critical waste is computed job by job, then summed: a job above 15 % does
   not make up for the waste of another.
 - The 15 % (`MIN_USAGE`) is a constant, not a parameter: `job_series_day`
   stores the waste computed with it.
-- The job table shades its rows at 5, 15, 30 and 50 % usage, the grades of
-  the user guide.
-- Means are weighted by RGU·h, over measured jobs only, so the usage curve
-  drawn over the bars is exactly their Used share.
-- The *Whole range* view asks the backend for the range as one period, rather
-  than recombining the per-period figures.
+- Means are weighted by RGU·h, over measured jobs only: the mean usage of a
+  set of jobs is their Used RGU·h over their measured RGU·h.
 
 ## Tiles
 
@@ -141,6 +130,13 @@ waste 5 (100 × (15 % − 10 %)) and Acceptable idle 85.
 | Metric comparison | `metric_comparison` | admins | no |
 | RGU vs target share | `target_shares` | admins | no |
 
+### Shared behavior
+
+- **Access.** Every request goes through the OAuth login. A user sees only
+  their own jobs; an admin sees all jobs and can preview the dashboard as a
+  given user (`?as_user=<email>`). The backend does the scoping, not the
+  page. Only `target_shares` refuses non-admins; the endpoints behind the
+  other admin tiles just scope their data like the rest.
 - **Layout.** Users get the first three tiles, fixed. Admins start from the
   five tiles shown by default, then add, remove or replace tiles; the layout
   is kept in the URL (`?plots=`), so it can be bookmarked.
@@ -151,12 +147,29 @@ waste 5 (100 × (15 % − 10 %)) and Acceptable idle 85.
 - **Focus.** Clicking a bar of a period plot narrows the detail tiles (job
   table, heatmaps, density, comparison, RGU by user) to that period; the
   period plots only highlight it.
-- **Job table.** Elapsed time, RGU·h and *Unused* (RGU·h × (1 − usage))
-  count only the part of the job inside the window; the usage means cover the
+
+### Tile by tile
+
+- **RGU allocated vs efficiency levels.** The bars stack the four efficiency
+  levels of each period; the usage curve drawn over them is the Used share of
+  their measured part. The *Whole range* view asks the backend for the range
+  as one period, rather than recombining the per-period figures: a job that
+  ran over several periods then counts once in the means.
+- **RGU by cluster.** Each cluster keeps its color whatever the filters
+  (`CLUSTER_COLOR_BY_NAME`).
+- **Job table.** The usage of each job is shown next to GPU utilization and
+  SM active; rows are shaded at 5, 15, 30 and 50 % usage, the grades of the
+  user guide. Elapsed time, RGU·h and *Unused* (RGU·h × (1 − usage)) count
+  only the part of the job inside the window; the usage means cover the
   whole job. Default sort: *Unused*, largest first.
-- **Job counts.** In the *running* view, a job counts once in every period it
-  ran in, so the counts do not add up to a number of jobs; the *submitted*
-  view counts each job once.
+- **RGU by user.** The bars split the RGU·h of each user over the window into
+  the same four efficiency levels.
+- **GPU jobs count per period.** In the *running* view, a job counts once in
+  every period it ran in, so the counts do not add up to a number of jobs.
+  The *submitted* view counts each job once, in the period of its submit
+  time.
+- **Elapsed / wait vs limit.** Both heatmaps select jobs by submit time, like
+  the *submitted* job counts.
 - **RGU vs target share.** A target share is the GPU budget of a cluster, or
   of one allocation on it (a compute grant to a group).
   - It comes from the CSV named by the `target_shares` key of the config:
@@ -168,8 +181,6 @@ waste 5 (100 × (15 % − 10 %)) and Acceptable idle 85.
     The target of a period is `rgu_year` × the hours of its overlap with the
     period of the share, budget days starting at midnight UTC. A period
     outside every share has no target (null, not 0).
-- **RGU by cluster.** Each cluster keeps its color whatever the filters
-  (`CLUSTER_COLOR_BY_NAME`).
 
 ## Performance choices
 
