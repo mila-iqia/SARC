@@ -35,9 +35,9 @@ sacct [-A <accounts>] [-s <every state>] -X -S <start> -E <end> --allusers --jso
 ```
 
 - `-X`: one line per job allocation, without the job steps.
-- `--duplicates`: every run of a requeued job, not only the last one
-  (PR #460). Hence the job key in SARC: cluster, job id and submit time.
-- `-s <every state>`, when the cluster sets `sacct_states_filter` (PR #734):
+- `--duplicates`: every run of a requeued job, not only the last one. Hence
+  the job key in SARC: cluster, job id and submit time.
+- `-s <every state>`, when the cluster sets `sacct_states_filter`:
   by default slurmdbd selects jobs through their eligible time, which leaves
   some out; listing the states makes it select state by state.
 - `TZ=UTC` on the remote command (unless `ignore_tz_utc`), so that `-S` and
@@ -48,24 +48,24 @@ Production sets neither option today: its sacct runs without `-s`, under
 
 ### Conversion
 
-Two converters in `jobs_utils.py`: `_convert_json_job` for sacct's `--json`,
-`_convert_json_fast` for the `fastsacct` formats. The table holds for both,
-except the rows marked †, which only `_convert_json_job` does.
+Two converters in `jobs_utils.py`: `_convert_json_job` for the `--json` output
+of sacct, `_convert_json_fast` for the `fastsacct` formats. The table holds for
+both, except the rows marked †, which only `_convert_json_job` does.
 
 | sacct gives | SARC stores | Why |
 |---|---|---|
 | text before the JSON | dropped | an SSH welcome message |
 | † a Slurm version above 26.05 | parse error | the JSON layout changes between versions: better stop than misread |
 | † a job without `group` | nothing | very old records, likely a configuration blunder |
-| times at 0, `NO_VAL` or `INFINITE` | NULL | sacct's "not set" and "unlimited" markers (`get_val32_sentinels`) |
+| times at 0, `NO_VAL` or `INFINITE` | NULL | the "not set" and "unlimited" markers of sacct (`get_val32_sentinels`) |
 | `time_limit` in minutes | seconds | like every other duration |
-| a state list, e.g. `["PENDING", "REQUEUED"]` | its last item, `REQUEUED` | the flag comes after the base state. Before PR #704 the first item was kept, and requeued runs read PENDING. A run that has ended but still reads PENDING is logged. |
+| a state list, e.g. `["PENDING", "REQUEUED"]` | its last item, `REQUEUED` | the flag comes after the base state. An older parser kept the first item, and requeued runs read PENDING. A run that has ended but still reads PENDING is logged. |
 | a node list `cn-a[001-003]` | expanded and sorted; `None assigned` → empty | |
 | a cluster name other than the configured one | the configured name, with a warning | |
 
 The fast converter runs no version check, and a job without `group` raises
 an error instead of being skipped. A JSONL stream with a line that is not
-valid JSON, or a job count other than its header's `job_count`, was cut
+valid JSON, or a job count other than the `job_count` of its header, was cut
 short: the parse stops, and nothing of that cache entry is committed.
 
 ### Filters when saving
@@ -73,31 +73,32 @@ short: the parse stops, and nothing of that cache entry is committed.
 `parse_cache_entry` in `sarc/scraping/jobs.py`:
 
 - **Unknown cluster** in the cache key: the entry is skipped.
-- **RUNNING past its time limit, and already in the database**: skipped
-  (PR #722). A corrupted slurmdbd on some clusters keeps finished runs
-  RUNNING forever, their elapsed time growing past the limit. Such a record
-  must not overwrite what SARC already has; a run seen for the first time is
-  still saved.
-- **No SARC user** matches the job's cluster username at submit time: skipped,
-  and counted in a warning. Every stored job belongs to a known person.
-- **Exact duplicates** in a batch: dropped (PR #636). Slurm sometimes returns
-  the same record twice, and one batch upsert cannot write a row twice.
+- **RUNNING past its time limit, and already in the database**: skipped. A
+  corrupted slurmdbd on some clusters keeps finished runs RUNNING forever,
+  their elapsed time growing past the limit. Such a record must not overwrite
+  what SARC already has; a run seen for the first time is still saved.
+- **No SARC user** matches the cluster username of the job at submit time:
+  skipped, and counted in a warning. Every stored job belongs to a known
+  person.
+- **Exact duplicates** in a batch: dropped. Slurm sometimes returns the same
+  record twice, and one batch upsert cannot write a row twice.
 - Everything else is upserted on (cluster, job id, submit time): a new scrape
   of a run replaces all its columns.
 
 ### GPU type
 
 The RGU of a job (see [Dashboard](dashboard.md)) needs a GPU name known to
-the RGU table, `gpurgudb`. Slurm's names are local (`a100l`, `rtx8000`) and
-sometimes wrong, so for GPU jobs only (PR #580):
+the RGU table, `gpurgudb`. The Slurm names are local (`a100l`, `rtx8000`) and
+sometimes wrong, so for GPU jobs only:
 
-1. **From the nodes.** The cluster's Slurm config (`sarc parse slurmconfig`)
-   maps each node to its GPU, as of the job's start. If the job's nodes hold
-   exactly one GPU type, it is the job's; otherwise sacct's TRES type is kept
+1. **From the nodes.** The Slurm config of the cluster, read by
+   `sarc parse slurmconfig`, maps each node to its GPU, as of the job start.
+   If the nodes of the job hold exactly one GPU type, the job gets it;
+   otherwise the TRES type from sacct is kept
    (`update_allocated_gpu_type_from_nodes`).
 2. **Harmonized** to an IGUANE name, plus ` : <mig>` for a MIG slice, through
-   the cluster's `gpus_per_nodes` config. Without exactly one answer, it stays
-   NULL.
+   the `gpus_per_nodes` config of the cluster. Without exactly one answer, it
+   stays NULL.
 3. **Repaired** at the end of `sarc parse jobs` by `fix_gpu_types`
    (`sarc/scraping/gpu_fixes.py`), which retries the GPU jobs left without a
    harmonized name, node by node. Nodes giving several names of equal RGU (an
@@ -105,18 +106,18 @@ sometimes wrong, so for GPU jobs only (PR #580):
    `gpurgudb` with that RGU. A harmonized name missing from `gpurgudb` is a
    configuration error: the parse stops.
 4. **Overwritten** later by `sarc parse prometheus`, with the `gpu_type` label
-   of the job's series, harmonized the same way.
+   of the Prometheus series of the job, harmonized the same way.
 
 ### Around the parse
 
 - Every `sarc parse` starts with the `patch_db(sess)` hook.
-- `sarc parse jobs` ends with the `patch_jobs(sess)` hook (PR #752).
+- `sarc parse jobs` ends with the `patch_jobs(sess)` hook.
 - Parsing users runs `patch_usermatch(um)` on each scraped user match, before
   it is saved (`sarc/scraping/users.py`).
 - `sarc parse jobs` and `sarc parse prometheus` then refresh `job_series_day`
   and vacuum the database (`sarc/cli/parse/__init__.py`).
 
-The hooks run the patches found in the config's `patches` directory
+The hooks run the patches found in the `patches` directory of the config
 (`sarc/patch/system.py`): Python files that correct data for one deployment.
 Every `sarc` command loads them (`sarc/cli/__init__.py`), and each patch runs
 when its hook is called. None ships with this repository; what a deployment
@@ -129,57 +130,59 @@ keeps there is at the end of [One-shot repairs](#one-shot-repairs).
 `sarc fetch prometheus` (`fetch_prometheus` in `sarc/scraping/prometheus.py`)
 takes the jobs that:
 
-- ran (`elapsed_time` not 0) and are no longer RUNNING: a running job's
-  series are incomplete;
+- ran (`elapsed_time` not 0) and are no longer RUNNING: the series of a
+  running job are incomplete;
 - have no statistics yet and were never tried.
 
 `--after <iso-date>` and `--max_jobs` narrow the selection (a submit-time
 bound, a job cap), newest submissions first.
 
-Each try is recorded in `jobstatistics_fetchdate` (PR #553), in the same
-transaction as the fetch: a failed fetch is rolled back and tried again
-later, an empty answer is not.
+Each try is recorded in `jobstatistics_fetchdate`, in the same transaction as
+the fetch: a failed fetch is rolled back and tried again later, an empty
+answer is not.
 
-Jobs of similar length share one query (PR #714), split to stay under
-Prometheus's limit on points (PR #729): see `get_job_time_series_batched` in
-`sarc/scraping/series.py`. Prometheus labels the samples with the job id,
-which all the runs of a requeued job share: each run keeps only the samples
-between its own start and end. The ten metrics come from the
-slurm-job-exporter: GPU utilization, SM active, SM occupancy, fp16/32/64
-activity, memory activity and power; CPU core usage; system memory.
+Jobs of similar length share one query, split to stay under the Prometheus
+limit on points: see `get_job_time_series_batched` in `sarc/scraping/series.py`.
+Prometheus labels the samples with the job id, which all the runs of a
+requeued job share: each run keeps only the samples between its own start and
+end. The ten metrics come from the slurm-job-exporter: GPU utilization, SM
+active, SM occupancy, fp16/32/64 activity, memory activity and power; CPU
+core usage; system memory. SM active, SM occupancy and the fp16/32/64
+activity come from the DCGM profiling counters: the exporter of a node in
+NVML mode publishes none of them.
 
 ### Corrections
 
-`compute_job_statistics` (`sarc/scraping/series.py`) reduces each metric's
-samples to mean, std, max, median, quartiles and the 5th percentile, one
+`compute_job_statistics` (`sarc/scraping/series.py`) reduces the samples of
+each metric to mean, std, max, median, quartiles and the 5th percentile, one
 `jobstatisticdb` row per metric. On the way:
 
-- **Invalid samples are dropped**: DCGM's BLANK values (2**47 and up, meaning
+- **Invalid samples are dropped**: the DCGM BLANK values (2**47 and up, meaning
   "no value") and NaN (`_filtered_points`). A metric left with no sample gets
   no row: no measurement, not a 0.
 - **Units.** GPU percentages become ratios (÷ 100). CPU usage is the rate of
   a nanosecond counter, in cores. System memory is the bytes used over the
   allocated memory, and is skipped when the allocation is 0. Power stays in
   mW.
-- **std with ddof=0** (PR #595): a finished job's samples are the whole
-  population, and a single sample gives 0, not NaN.
-- **SM active vs GPU utilization** (PR #683). Before exporter 0.5,
+- **std with ddof=0**: the samples of a finished job are the whole population,
+  and a single sample gives 0, not NaN.
+- **SM active vs GPU utilization.** Before exporter 0.5,
   `slurm_job_utilization_gpu` carried SM active; since then, true utilization.
   The exporter does not give its version, so `gpu_activity_series` infers it
-  from the job's series: a `slurm_job_sm_active_gpu` series means 0.5 or
+  from the series of the job: a `slurm_job_sm_active_gpu` series means 0.5 or
   later; SM occupancy without it means an older exporter, whose
   "utilization" is SM active; neither series means NVML mode or unreadable
   profiling counters. A utilization published then is the true one: under
   DCGM, exporter < 0.5 publishes none without SM active.
-- **The ×100 of exporter 0.5.0** (PR #742). In DCGM mode, 0.5.0 sent the
+- **The ×100 of exporter 0.5.0.** In DCGM mode, 0.5.0 sent the
   utilization times 100. Values above 100, which only 0.5.0 sends, are
   always divided. A job that sent nothing but multiples of 100, one of them
-  above 100, ran 0.5.0: its samples at 0 and 100 from its cluster's 0.5.0
-  period are divided too (100 becomes 1). A job showing only 0 and 100 while
+  above 100, ran 0.5.0: its samples at 0 and 100 from the 0.5.0 period of its
+  cluster are divided too (100 becomes 1). A job showing only 0 and 100 while
   its cluster ran 0.5.0 could be at 1 % or 100 %, so its utilization is
   dropped. The clusters and dates are in `gpu_util_x100.py`.
-- **PROF blackout** (PR #680). When SM occupancy and memory activity both
-  stay at exactly 0 while the GPU draws 100 W or more, DCGM's profiling
+- **PROF blackout.** When SM occupancy and memory activity both
+  stay at exactly 0 while the GPU draws 100 W or more, the DCGM profiling
   counters were blocked: the job worked, the zeros are false. The six
   statistics read through those counters are dropped; true utilization and
   power are kept. The rule is `dcgm_prof_blackout` in
