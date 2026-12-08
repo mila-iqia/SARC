@@ -5,7 +5,6 @@ For more precise details, always refer to the code;
 
 Some specific topics are more detailed in the `docs/` folder, this section is only meant to have an overview of the project.
 
-- [Connections diagram](connections_diagram.md)
 - [Database tables](db_tables.md)
 - [Underusage notifications](usage_notifications.md)
 
