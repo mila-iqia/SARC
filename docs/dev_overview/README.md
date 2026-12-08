@@ -8,6 +8,8 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 - [Database tables](db_tables.md)
 - [Authentication & authorization](authentication.md)
 - [Underusage notifications](usage_notifications.md)
+- [Data corrections](data_corrections.md)
+- [Dashboard](dashboard.md)
 - [User scraper plugins](user_scraper_plugins.md)
 
 <!-- The list above is what GitHub renders; this toctree is what puts the same
@@ -20,5 +22,7 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 db_tables
 authentication
 usage_notifications
+data_corrections
+dashboard
 user_scraper_plugins
 ```
