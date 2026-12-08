@@ -17,7 +17,7 @@ flowchart LR
     pc -->|sarc parse prometheus| st[jobstatisticdb]
     sj -->|triggers| js[job_series]
     st -->|triggers| js
-    js -->|refresh after each parse| jd[job_series_day]
+    js -->|refresh after jobs/prometheus parses| jd[job_series_day]
 ```
 
 The caches keep the raw answers. A parser fix therefore reaches past data by
@@ -43,24 +43,30 @@ sacct [-A <accounts>] [-s <every state>] -X -S <start> -E <end> --allusers --jso
 - `TZ=UTC` on the remote command (unless `ignore_tz_utc`), so that `-S` and
   `-E` are read as UTC.
 
+Production sets neither option today: its sacct runs without `-s`, under
+`TZ=UTC`.
+
 ### Conversion
 
-`_convert_json_job` (and `_convert_json_fast`, for the `fastsacct` formats)
-in `jobs_utils.py`:
+Two converters in `jobs_utils.py`: `_convert_json_job` for sacct's `--json`,
+`_convert_json_fast` for the `fastsacct` formats. The table holds for both,
+except the rows marked †, which only `_convert_json_job` does.
 
 | sacct gives | SARC stores | Why |
 |---|---|---|
 | text before the JSON | dropped | an SSH welcome message |
-| a Slurm version above 26.05 | parse error | the JSON layout changes between versions: better stop than misread |
-| a job without `group` | nothing | very old records, likely a configuration blunder |
+| † a Slurm version above 26.05 | parse error | the JSON layout changes between versions: better stop than misread |
+| † a job without `group` | nothing | very old records, likely a configuration blunder |
 | times at 0, `NO_VAL` or `INFINITE` | NULL | sacct's "not set" and "unlimited" markers (`get_val32_sentinels`) |
 | `time_limit` in minutes | seconds | like every other duration |
 | a state list, e.g. `["PENDING", "REQUEUED"]` | its last item, `REQUEUED` | the flag comes after the base state. Before PR #704 the first item was kept, and requeued runs read PENDING. A closed run still read PENDING is logged. |
 | a node list `cn-a[001-003]` | expanded and sorted; `None assigned` → empty | |
 | a cluster name other than the configured one | the configured name, with a warning | |
 
-A `fastsacct` JSONL answer whose job count differs from its header is
-rejected: the output was cut short.
+The fast converter runs no version check, and a job without `group` raises
+an error instead of being skipped. A JSONL stream with a line that is not
+valid JSON, or a job count other than its header's `job_count`, was cut
+short: the parse stops, and nothing of that cache entry is committed.
 
 ### Filters when saving
 
@@ -72,8 +78,8 @@ rejected: the output was cut short.
   RUNNING forever, their elapsed time growing past the limit. Such a record
   must not overwrite what SARC already has; a run seen for the first time is
   still saved.
-- **No SARC user** matches the cluster account at submit time: skipped, and
-  counted in a warning. Every stored job belongs to a known person.
+- **No SARC user** matches the job's cluster username at submit time: skipped,
+  and counted in a warning. Every stored job belongs to a known person.
 - **Exact duplicates** in a batch: dropped (PR #636). Slurm sometimes returns
   the same record twice, and one batch upsert cannot write a row twice.
 - Everything else is upserted on (cluster, job id, submit time): a new scrape
@@ -100,16 +106,20 @@ sometimes wrong, so for GPU jobs only (PR #580):
 4. **Overwritten** later by `sarc parse prometheus`, with the `gpu_type` label
    of the job's series, harmonized the same way.
 
-### After the parse
+### Around the parse
 
+- Every `sarc parse` starts with the `patch_db(sess)` hook.
 - `sarc parse jobs` ends with the `patch_jobs(sess)` hook (PR #752).
+- Parsing users runs `patch_usermatch(um)` on each scraped user match, before
+  it is saved (`sarc/scraping/users.py`).
 - `sarc parse jobs` and `sarc parse prometheus` then refresh `job_series_day`
   and vacuum the database (`sarc/cli/parse/__init__.py`).
-- Every `sarc parse` starts with the `patch_db(sess)` hook.
 
 The hooks run the patches found in the config's `patches` directory
 (`sarc/patch/system.py`): Python files that correct data for one deployment.
-None ships with this repository.
+Every `sarc` command loads them (`sarc/cli/__init__.py`), and each patch runs
+when its hook is called. None ships with this repository; what a deployment
+keeps there is at the end of [One-shot repairs](#one-shot-repairs).
 
 ## Prometheus statistics
 
@@ -118,9 +128,12 @@ None ships with this repository.
 `sarc fetch prometheus` (`fetch_prometheus` in `sarc/scraping/prometheus.py`)
 takes the jobs that:
 
-- ran (elapsed time above 0) and are no longer RUNNING: a running job's
+- ran (`elapsed_time` not 0) and are no longer RUNNING: a running job's
   series are incomplete;
 - have no statistics yet and were never tried.
+
+`--after <iso-date>` and `--max_jobs` narrow the selection (a submit-time
+bound, a job cap), newest submissions first.
 
 Each try is recorded in `jobstatistics_fetchdate` (PR #553), in the same
 transaction as the fetch: a failed fetch is rolled back and tried again
@@ -128,15 +141,17 @@ later, an empty answer is not.
 
 Jobs of similar length share one query (PR #714), split to stay under
 Prometheus's limit on points (PR #729): see `get_job_time_series_batched` in
-`sarc/scraping/series.py`. The ten metrics come from the
+`sarc/scraping/series.py`. Prometheus labels the samples with the job id,
+which all the runs of a requeued job share: each run keeps only the samples
+between its own start and end. The ten metrics come from the
 slurm-job-exporter: GPU utilization, SM active, SM occupancy, fp16/32/64
 activity, memory activity and power; CPU core usage; system memory.
 
 ### Corrections
 
 `compute_job_statistics` (`sarc/scraping/series.py`) reduces each metric's
-samples to mean, std, max and quartiles, one `jobstatisticdb` row per metric.
-On the way:
+samples to mean, std, max, median, quartiles and the 5th percentile, one
+`jobstatisticdb` row per metric. On the way:
 
 - **Invalid samples are dropped**: DCGM's BLANK values (2**47 and up, meaning
   "no value") and NaN (`_filtered_points`). A metric left with no sample gets
@@ -154,9 +169,12 @@ On the way:
   later; SM occupancy without it means an older exporter, whose
   "utilization" is SM active; neither means true utilization.
 - **The ×100 of exporter 0.5.0** (PR #742). In DCGM mode, 0.5.0 sent the
-  utilization times 100. Values above 100 are divided; a job showing only 0
-  and 100 while its cluster ran 0.5.0 could be at 1 % or 100 %, so its
-  utilization is dropped. The clusters and dates are in `gpu_util_x100.py`.
+  utilization times 100. Values above 100, which only 0.5.0 sends, are
+  always divided. A job that sent nothing but multiples of 100, one of them
+  above 100, ran 0.5.0: its samples at 0 and 100 from its cluster's 0.5.0
+  period are divided too (100 becomes 1). A job showing only 0 and 100 while
+  its cluster ran 0.5.0 could be at 1 % or 100 %, so its utilization is
+  dropped. The clusters and dates are in `gpu_util_x100.py`.
 - **PROF blackout** (PR #680). When SM occupancy and memory activity both
   stay at exactly 0 while the GPU draws 100 W or more, DCGM's profiling
   counters were blocked: the job worked, the zeros are false. The six
@@ -172,15 +190,30 @@ repaired once, by scripts in `scripts/` (usage in each docstring):
 | Script | Repairs | PR |
 |---|---|---|
 | `fix_closed_pending_jobs.py` | requeued runs stored PENDING: re-parses the cache value that last wrote each one, and writes its state | #709 |
-| `estimate_stuck_running_jobs.py`, `scrape_stuck_running_jobs.py`, `fix_stuck_running_jobs.py` | runs stuck in RUNNING: estimate their end from the cache, or ask the cluster with `sacct -j`; then write state, end and elapsed time | #730 |
+| `estimate_stuck_running_jobs.py`, `fix_stuck_running_jobs.py`, `scrape_stuck_running_jobs.py` | runs stuck in RUNNING (below) | #730 |
 | `fix_gpu_util_x100.py` | `gpu_utilization` rows stored with the ×100 of exporter 0.5.0 | #742 |
 | `backfill_reservation_and_job_altered.py` | `reservation` and the `JOB_ALTERED` flag, added after the jobs were fetched: read back from the cache | #659 |
 
-Three more repairs are `patch_db` patches, kept with the deployment rather
-than in this repository: `gpu_utilization` rows that held SM active are
-renamed `gpu_sm_active`; then the PROF statistics of past blackouts are
-deleted; and GPU jobs parsed before their nodes were in the node → GPU map
-get their GPU type.
+The runs stuck in RUNNING are closed in one of two ways:
+
+- `estimate_stuck_running_jobs.py` finds an end for each, from the cache,
+  else from Prometheus, and writes it to a fix file, which
+  `fix_stuck_running_jobs.py` applies: state, end and elapsed time.
+- `scrape_stuck_running_jobs.py` asks the cluster instead (`sacct -j`) and
+  writes the answer to the cache, for the next `sarc parse jobs` to upsert.
+
+Three earlier repairs were `patch_db` patches, kept with the deployment
+rather than in this repository: `gpu_utilization` rows that held SM active
+renamed to `gpu_sm_active`; the PROF statistics of past blackouts deleted;
+GPU jobs parsed before their nodes were in the node → GPU map given their GPU
+type. Each ran at every `sarc parse` until its file was deleted; being
+idempotent, the repeats changed nothing.
+
+What the deployment keeps there today is different. `stuck_running_jobs`
+(`patch_jobs`) re-closes, after every `sarc parse jobs`, the runs slurmdbd
+froze in RUNNING. Three user-data patches (`patch_usermatch`, plus
+`patch_db`) correct user ids, credential dates and corrupted LDAP emails;
+they belong to user matching, not to this page.
 
 ## Known gaps
 
@@ -211,6 +244,7 @@ get their GPU type.
    say) never reaches SARC: only `sacct -j` gets it, as
    `scrape_stuck_running_jobs.py` does.
 10. **GPU jobs without a harmonized type** have no RGU, so they are outside
-    the dashboard. `fix_gpu_types` logs them, but only retries jobs that have
-    a raw type: a job asking for any GPU (`--gres=gpu:1`), parsed before its
-    nodes were in the node → GPU map, keeps no type until parsed again.
+    the dashboard. A job asking for any GPU (`--gres=gpu:1`), parsed before
+    its nodes were in the node → GPU map, gets a type only from its
+    Prometheus series or from parsing it again. Until then it has none, and
+    silently: `fix_gpu_types` retries and logs only jobs that carry a raw type.

@@ -43,8 +43,9 @@ its GPU type; **RGU·h** is RGU times hours.
   the two time-limit heatmaps select jobs by submit time. They describe jobs,
   not a slice of time.
 - **UTC, half-open windows.** A window runs from midnight UTC of its start
-  date to midnight UTC of its end date, end excluded. Period bounds are computed once in Python (`_iter_buckets`) and handed to SQL, so
-  they do not depend on the database session's time zone. Calendar weeks start
+  date to midnight UTC of its end date, end excluded. Period bounds are
+  computed once in Python (`_iter_buckets`) and handed to SQL, so they do not
+  depend on the database session's time zone. Calendar weeks start
   on Monday, months on the 1st; fixed periods (`2w`, `12h`) step from the
   start date.
 
@@ -61,6 +62,9 @@ its GPU type; **RGU·h** is RGU times hours.
   fair-share unit), and on Mila it often exceeds the GPU count.
 - **No data is not zero.** A job without a usage measurement (NULL or NaN)
   adds to the allocated total and to *No data*, never to used or unused.
+  False zeros never get there: when DCGM's profiling counters were blocked,
+  the parse drops the statistics read through them, so the job lands in
+  *No data*, not in unused (see [Data corrections](data_corrections.md)).
 
 The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 
@@ -99,8 +103,10 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 
 - **Layout.** Users get the first three tiles, fixed. Admins arrange theirs;
   the layout is kept in the URL (`?plots=`), so it can be bookmarked.
-- **Filters.** Clusters and job states apply to every tile. The user filter
-  (admins) applies to all but *RGU by user* and *RGU vs target share*.
+- **Filters.** Clusters and job states apply to every tile; on *RGU vs
+  target share*, the job states filter the consumption, not the target. The
+  user filter (admins) applies to all but *RGU by user* and *RGU vs target
+  share*.
 - **Focus.** Clicking a bar of a period plot narrows the detail tiles (job
   table, heatmaps, density, comparison, RGU by user) to that period; the
   period plots only highlight it.
@@ -110,12 +116,15 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 - **Job counts.** A job counts once in every period it ran in, so the counts
   do not add up to a number of jobs; the *submitted* view counts each job
   once.
-- **RGU vs target share.** A target share is a cluster's GPU budget, read from
-  `data/allocations.csv` (PR #720, #732). A job counts against it when its
-  account is the allocation name or `<name>_gpu`; a budget without allocation
-  name takes the whole cluster. Budget days start at midnight UTC. The target
-  of a period is `rgu_year` × its hours. No user filter: a budget covers all
-  users.
+- **RGU vs target share.** A target share is a cluster's GPU budget (PR #720,
+  #732), loaded by `init_insert()` from the CSV the config's `target_shares`
+  names: `data/allocations.csv` in this repository, by default and in
+  production, so a budget change ships with a deploy. A job counts against it
+  when its account is the allocation name or `<name>_gpu`; a budget without
+  allocation name takes the whole cluster. Budget days start at midnight
+  UTC. The target of a period is `rgu_year` × the hours of its overlap with
+  the share's period; a period outside every share has no target (null,
+  not 0). No user filter: a budget covers all users.
 - **RGU by cluster.** Each cluster keeps its colour whatever the filters
   (`CLUSTER_COLOR_BY_NAME`).
 
@@ -128,14 +137,18 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 - **Finding a window's jobs** goes through two partial indexes on the run's
   end, `slurm_job_end(start_time, elapsed_time)`, restricted to the jobs every
   plot reads. `ran_between()` must keep its exact form for Postgres to use
-  them.
+  them. The submitted counts and the heatmaps select on submit time instead,
+  through `ix_job_series_submit_time`; the bar plots that read the rollup
+  (below) use neither.
 - **`job_series_day`** sums the jobs per UTC day, cluster, user, job state and
   account (PR #762). The bar plots read it when every period bound is a UTC
   midnight (`_rollup_covers`), `job_series` otherwise (hourly periods, for
-  instance). It is refreshed after `sarc parse jobs|prometheus`,
-  `init_insert()` and `sarc db backfill-series`. After any other write to job
-  data, run `sarc db refresh-series-day`; add `--rebuild` after changing
-  `MIN_USAGE` or `USAGE_STAT`.
+  instance). Triggers on `job_series` only mark the (day, user) pairs a write
+  touches; a refresh recomputes those pairs from `job_series`. It runs after
+  `sarc parse jobs|prometheus`, `init_insert()` and
+  `sarc db backfill-series`, and the rollup lags until then. After any other
+  write to job data, run `sarc db refresh-series-day`; add `--rebuild`, which
+  recomputes the whole table, after changing `MIN_USAGE` or `USAGE_STAT`.
 - **Job table.** A page of job ids is sorted on `job_series` alone, and the
   display columns are joined afterwards. The total is a separate query, which
   Postgres can run in parallel (PR #535).
@@ -151,8 +164,8 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 - Links in the usage notifications carry `?start=&end=`: the page opens on
   that window without saving it as a preference.
 - Visits are reported to Betterstack, with the visitor's email and whether
-  they are an admin (commit 9f1bb3a3, PR #697). The `utm_*` parameters of notification links
-  are removed from the address bar once read.
+  they are an admin (PR #680, #697). The `utm_*` parameters of notification
+  links are removed from the address bar once read.
 
 ## Known gaps
 
