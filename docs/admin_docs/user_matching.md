@@ -14,24 +14,12 @@ This task is a manual task, ideally done after every new DRAC user import.
 
 # usermatch interface
 
-First we need a config file to connect to local sql proxy.
+First we need a config file (for example `db_config.yaml`, same format as the main SARC config) to connect to local sql proxy.
 
-This is an example `cloudsql_db.yaml` config file:
-
-```
-sarc:
-  db:
-    host: 127.0.0.1
-    port: 5433
-    user: yoursername@mila.quebec
-    name: sarc-prod
-  patches: patches
-```
-
-You can now launch the user mathcin interface:
+You can now launch the user matching interface:
 
 ```
-%SARC_CONFIG=cloudsql_db.yaml uv run python scripts/usermatch/main.py
+%SARC_CONFIG=db_config.yaml uv run python scripts/usermatch/main.py
 
 Loading users from database…
 Loaded 3210 users.
