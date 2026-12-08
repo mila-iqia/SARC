@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import gifnoc
 import pytest
+import sqlmodel
 from alembic.config import Config
 from fabric.testing.base import MockRemote
 from opentelemetry.sdk.trace import TracerProvider
@@ -179,7 +180,15 @@ def custom_db_config(db_name, additional_overrides={}):
         {"sarc.db.name": db_name, "sarc.db.host": "localhost", **additional_overrides}
     ):
         assert config.db.name == db_name
-        yield
+        try:
+            yield
+        finally:
+            # Entering an overlay re-deserializes the config, so this context
+            # owns its own DbConfig and engine. Dispose it here (while the
+            # overlay is still active) so pooled connections to this test
+            # database are released now instead of lingering until GC — and
+            # before the DROP DATABASE of the clone path.
+            config.db.engine.dispose()
 
 
 _session_db_templates = []
@@ -372,6 +381,40 @@ def cleanup_db_templates():
     yield
     for name in list(_session_db_templates):
         DbConfiguration.executive(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+@pytest.fixture(autouse=True)
+def dispose_test_engines(monkeypatch):
+    """Dispose every engine created during a test, whatever created it.
+
+    Entering a gifnoc overlay re-deserializes the config, so each overlay
+    a test runs under (custom_db_config, the API app's OAuth overlay...)
+    hands out a fresh DbConfig with its own engine, whose pool keeps its
+    connections open until disposed. Left to the GC, those connections
+    pile up faster than they are reclaimed and exhaust Postgres'
+    max_connections under xdist ("sorry, too many clients already",
+    SQLSTATE 53300). Track create_engine calls and dispose what they
+    produced at the end of every test. Disposing an engine does not make
+    it unusable (its pool is rebuilt on next checkout), so higher-scoped
+    engines survive this too.
+
+    Note this only tracks engines built through the sqlmodel module
+    attribute (as sarc.config.engine does, importing inside the property);
+    the admin engines of this module import create_engine directly and
+    dispose themselves.
+    """
+    created = []
+    real_create_engine = sqlmodel.create_engine
+
+    def tracking_create_engine(*args, **kwargs):
+        engine = real_create_engine(*args, **kwargs)
+        created.append(engine)
+        return engine
+
+    monkeypatch.setattr(sqlmodel, "create_engine", tracking_create_engine)
+    yield
+    while created:
+        created.pop().dispose()
 
 
 @pytest.fixture
