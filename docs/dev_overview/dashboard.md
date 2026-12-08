@@ -28,6 +28,15 @@ endpoints behind the other admin tiles just scope their data like the rest.
 GPUs on one scale. A job's RGU is its allocated GPU count times the weight of
 its GPU type; **RGU·h** is RGU times hours.
 
+`gpurgudb` holds two weights per GPU type: `rgu`, Mila's, and `drac_rgu`,
+DRAC's. They differ only for the MIG slices (parts of a split GPU) that DRAC
+sets a value for: Mila weighs a slice as a share of its GPU
+(`sarc/client/rgumetrics.py`). The dashboard and the usage notifications use
+`drac_rgu` only (the `*_rgu_drac` and cost columns of `job_series`). SARC also
+monitors usage and waste on DRAC's clusters, and its figures should come as
+close as possible to those DRAC would compute; Mila's weights could count more
+or less than DRAC does.
+
 - **Same jobs everywhere: GPU jobs with a known RGU.** That is,
   `allocated_gres_gpu > 0` and a weight for the GPU type (`ELIGIBILITY` in
   `job_series.py`). A GPU job whose type could not be harmonized has no
@@ -57,9 +66,13 @@ its GPU type; **RGU·h** is RGU times hours.
   utilization only says how often the GPU ran anything, so one small kernel
   running all the time reads 100 %. The page's intro dialog explains the
   three metrics.
-- **Physical RGU, not billing.** The RGU comes from the GPU count (PR #535).
-  Slurm's `billing` also counts the CPUs and memory a job reserves (it is a
-  fair-share unit), and on Mila it often exceeds the GPU count.
+- **Physical RGU, not billing.** The RGU comes from the GPU count (PR #535,
+  #564). Slurm's `billing` also counts the CPUs and memory a job reserves (it
+  is a fair-share unit): on Mila it often exceeds the GPU count, and on DRAC's
+  clusters it is in another unit, which SARC converted back with each
+  cluster's per-GPU billing from `slurm.conf`. That conversion left a job
+  without RGU whenever its GPU type had no billing entry, and tied the figures
+  to each cluster's billing setup rather than to the GPUs used.
 - **No data is not zero.** A job without a usage measurement (NULL or NaN)
   adds to the allocated total and to *No data*, never to used or unused.
   False zeros never get there: when DCGM's profiling counters were blocked,
@@ -175,3 +188,11 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 - SARC does not fetch how much GPU memory a job fills
   (`slurm_job_memory_usage_gpu`). `gpu_memory`, the job table's *Mem max*,
   is how busy that memory was: the share of time it was read or written.
+- `sarc parse slurmconfig` still fills `gpubillingdb`, each cluster's billing
+  per GPU type, but since PR #564 only the parse's own tests read it. The
+  cluster option `billing_is_gpu` now only decides whether that table is filled.
+- The `jobs` endpoint still returns `billing` and accepts it as a sort key,
+  though the job table has not shown that column since PR #593.
+- The job table's *GPU type RGU* column (the `gpu_type_rgu` key of the `jobs`
+  endpoint) holds DRAC's weight, whereas `gpu_type_rgu` in `job_series` is
+  Mila's.

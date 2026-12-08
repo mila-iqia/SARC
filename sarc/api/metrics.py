@@ -1262,7 +1262,8 @@ def metrics_rgu_by_cluster(
     Aggregates the same pro-rated RGU metric as /rgu_usage, grouped by
     cluster_name. When ``clusters`` is given, only those clusters are kept (empty
     = all clusters). Returns one series per cluster, aligned on a shared period
-    axis; clusters with no RGU at all (e.g. no billing) are dropped.
+    axis; clusters with no RGU at all (no matching GPU job ran in the window)
+    are dropped.
     """
     begin_dt, finish_dt = _date_range(start, end)
     parsed = _parse_period(period)
