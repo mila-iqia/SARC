@@ -59,7 +59,7 @@ except the rows marked †, which only `_convert_json_job` does.
 | † a job without `group` | nothing | very old records, likely a configuration blunder |
 | times at 0, `NO_VAL` or `INFINITE` | NULL | sacct's "not set" and "unlimited" markers (`get_val32_sentinels`) |
 | `time_limit` in minutes | seconds | like every other duration |
-| a state list, e.g. `["PENDING", "REQUEUED"]` | its last item, `REQUEUED` | the flag comes after the base state. Before PR #704 the first item was kept, and requeued runs read PENDING. A closed run still read PENDING is logged. |
+| a state list, e.g. `["PENDING", "REQUEUED"]` | its last item, `REQUEUED` | the flag comes after the base state. Before PR #704 the first item was kept, and requeued runs read PENDING. A run that has ended but still reads PENDING is logged. |
 | a node list `cn-a[001-003]` | expanded and sorted; `None assigned` → empty | |
 | a cluster name other than the configured one | the configured name, with a warning | |
 
@@ -96,7 +96,8 @@ sometimes wrong, so for GPU jobs only (PR #580):
    exactly one GPU type, it is the job's; otherwise sacct's TRES type is kept
    (`update_allocated_gpu_type_from_nodes`).
 2. **Harmonized** to an IGUANE name, plus ` : <mig>` for a MIG slice, through
-   the cluster's `gpus_per_nodes` config. No single answer gives NULL.
+   the cluster's `gpus_per_nodes` config. Without exactly one answer, it stays
+   NULL.
 3. **Repaired** at the end of `sarc parse jobs` by `fix_gpu_types`
    (`sarc/scraping/gpu_fixes.py`), which retries the GPU jobs left without a
    harmonized name, node by node. Nodes giving several names of equal RGU (an
@@ -163,11 +164,13 @@ samples to mean, std, max, median, quartiles and the 5th percentile, one
 - **std with ddof=0** (PR #595): a finished job's samples are the whole
   population, and a single sample gives 0, not NaN.
 - **SM active vs GPU utilization** (PR #683). Before exporter 0.5,
-  `slurm_job_utilization_gpu` carried SM active; since, the true utilization.
+  `slurm_job_utilization_gpu` carried SM active; since then, true utilization.
   The exporter does not give its version, so `gpu_activity_series` infers it
   from the job's series: a `slurm_job_sm_active_gpu` series means 0.5 or
   later; SM occupancy without it means an older exporter, whose
-  "utilization" is SM active; neither means true utilization.
+  "utilization" is SM active; neither series means NVML mode or unreadable
+  profiling counters. A utilization published then is the true one: under
+  DCGM, exporter < 0.5 publishes none without SM active.
 - **The ×100 of exporter 0.5.0** (PR #742). In DCGM mode, 0.5.0 sent the
   utilization times 100. Values above 100, which only 0.5.0 sends, are
   always divided. A job that sent nothing but multiples of 100, one of them
@@ -209,11 +212,11 @@ GPU jobs parsed before their nodes were in the node → GPU map given their GPU
 type. Each ran at every `sarc parse` until its file was deleted; being
 idempotent, the repeats changed nothing.
 
-What the deployment keeps there today is different. `stuck_running_jobs`
+The deployment also keeps long-term patches there. `stuck_running_jobs`
 (`patch_jobs`) re-closes, after every `sarc parse jobs`, the runs slurmdbd
-froze in RUNNING. Three user-data patches (`patch_usermatch`, plus
-`patch_db`) correct user ids, credential dates and corrupted LDAP emails;
-they belong to user matching, not to this page.
+froze in RUNNING. Three user-data patches, on the `patch_usermatch` and
+`patch_db` hooks, correct user ids, credential dates and corrupted LDAP
+emails; they belong to user matching, not to this page.
 
 ## Known gaps
 

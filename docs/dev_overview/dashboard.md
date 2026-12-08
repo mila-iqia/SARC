@@ -28,14 +28,14 @@ endpoints behind the other admin tiles just scope their data like the rest.
 GPUs on one scale. A job's RGU is its allocated GPU count times the weight of
 its GPU type; **RGU·h** is RGU times hours.
 
-`gpurgudb` holds two weights per GPU type: `rgu`, Mila's, and `drac_rgu`,
-DRAC's. They differ only for the MIG slices (parts of a split GPU) that DRAC
-sets a value for: Mila weighs a slice as a share of its GPU
-(`sarc/client/rgumetrics.py`). The dashboard and the usage notifications use
-`drac_rgu` only (the `*_rgu_drac` and cost columns of `job_series`). SARC also
-monitors usage and waste on DRAC's clusters, and its figures should come as
-close as possible to those DRAC would compute; Mila's weights could count more
-or less than DRAC does.
+The weight is DRAC's, in the dashboard and the usage notifications alike:
+`drac_rgu` in `gpurgudb`, read through the `*_rgu_drac` and cost columns of
+`job_series`. SARC also monitors usage and waste on DRAC's clusters, and its
+figures should come as close as possible to those DRAC would compute; Mila's
+weights could count more or less than DRAC does. `gpurgudb` also holds Mila's
+weight, `rgu`. The two differ only for the MIG slices (parts of a split GPU)
+that DRAC sets a value for: Mila weighs a slice as a share of its GPU
+(`sarc/client/rgumetrics.py`).
 
 - **Same jobs everywhere: GPU jobs with a known RGU.** That is,
   `allocated_gres_gpu > 0` and a weight for the GPU type (`ELIGIBILITY` in
@@ -44,10 +44,9 @@ or less than DRAC does.
 - **Time is pro-rated.** A job counts in each period for the time it ran in
   it, and a window takes every job that ran in it, whatever its submit date
   (PR #622). Otherwise a three-week job would fill one weekly bar, and the
-  first bar of a range would miss the jobs submitted before it. A run spans
-  `[start_time, start_time + elapsed_time)`: built on `elapsed_time`, like the
-  cost columns, its slices add up to the whole job. A job that never ran
-  counts nowhere.
+  first bar of a range would miss the jobs submitted before it. A run ends at
+  `start_time + elapsed_time`, not at `end_time`, so its slices add up to the
+  `elapsed_time` the cost columns use. A job that never ran counts nowhere.
 - **Two exceptions, on purpose:** the *submitted* view of the job counts and
   the two time-limit heatmaps select jobs by submit time. They describe jobs,
   not a slice of time.
@@ -74,10 +73,10 @@ or less than DRAC does.
   without RGU whenever its GPU type had no billing entry, and tied the figures
   to each cluster's billing setup rather than to the GPUs used.
 - **No data is not zero.** A job without a usage measurement (NULL or NaN)
-  adds to the allocated total and to *No data*, never to used or unused.
-  False zeros never get there: when DCGM's profiling counters were blocked,
-  the parse drops the statistics read through them, so the job lands in
-  *No data*, not in unused (see [Data corrections](data_corrections.md)).
+  adds to the allocated total and to *No data*, never to used or unused. The
+  false zeros SARC detects, from DCGM's blocked profiling counters, are
+  dropped at parse time: such a job lands in *No data*, not in unused (see
+  [Data corrections](data_corrections.md)).
 
 The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 
@@ -129,15 +128,16 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 - **Job counts.** A job counts once in every period it ran in, so the counts
   do not add up to a number of jobs; the *submitted* view counts each job
   once.
-- **RGU vs target share.** A target share is a cluster's GPU budget (PR #720,
-  #732), loaded by `init_insert()` from the CSV the config's `target_shares`
-  names: `data/allocations.csv` in this repository, by default and in
-  production, so a budget change ships with a deploy. A job counts against it
-  when its account is the allocation name or `<name>_gpu`; a budget without
-  allocation name takes the whole cluster. Budget days start at midnight
-  UTC. The target of a period is `rgu_year` × the hours of its overlap with
-  the share's period; a period outside every share has no target (null,
-  not 0). No user filter: a budget covers all users.
+- **RGU vs target share.** A target share is a cluster's GPU budget
+  (PR #720, #732).
+  - It comes from the CSV the config's `target_shares` names:
+    `data/allocations.csv` in this repository, by default and in production.
+    `init_insert()` loads it, so a budget change ships with a deploy.
+  - A job counts against it when its account is the allocation name or
+    `<name>_gpu`; a budget without allocation name takes the whole cluster.
+  - The target of a period is `rgu_year` × the hours of its overlap with the
+    share's period, budget days starting at midnight UTC. A period outside
+    every share has no target (null, not 0).
 - **RGU by cluster.** Each cluster keeps its colour whatever the filters
   (`CLUSTER_COLOR_BY_NAME`).
 
@@ -156,12 +156,13 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 - **`job_series_day`** sums the jobs per UTC day, cluster, user, job state and
   account (PR #762). The bar plots read it when every period bound is a UTC
   midnight (`_rollup_covers`), `job_series` otherwise (hourly periods, for
-  instance). Triggers on `job_series` only mark the (day, user) pairs a write
-  touches; a refresh recomputes those pairs from `job_series`. It runs after
-  `sarc parse jobs|prometheus`, `init_insert()` and
-  `sarc db backfill-series`, and the rollup lags until then. After any other
-  write to job data, run `sarc db refresh-series-day`; add `--rebuild`, which
-  recomputes the whole table, after changing `MIN_USAGE` or `USAGE_STAT`.
+  instance).
+- **Keeping it fresh.** Triggers on `job_series` only mark the (day, user)
+  pairs a write touches; a refresh recomputes those pairs from `job_series`.
+  `sarc parse jobs|prometheus`, `init_insert()` and `sarc db backfill-series`
+  run one; until then the rollup lags. After any other write to job data, run
+  `sarc db refresh-series-day`; add `--rebuild`, which recomputes the whole
+  table, after changing `MIN_USAGE` or `USAGE_STAT`.
 - **Job table.** A page of job ids is sorted on `job_series` alone, and the
   display columns are joined afterwards. The total is a separate query, which
   Postgres can run in parallel (PR #535).
