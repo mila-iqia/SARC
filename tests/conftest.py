@@ -179,7 +179,15 @@ def custom_db_config(db_name, additional_overrides={}):
         {"sarc.db.name": db_name, "sarc.db.host": "localhost", **additional_overrides}
     ):
         assert config.db.name == db_name
-        yield
+        # An overlay builds a fresh DbConfig, hence a fresh engine. On exit,
+        # config.db is the outer config again and nothing disposes it but the
+        # garbage collector: its pooled connections would outlive the test
+        # until the collector gets to it. Dispose now instead.
+        engine = config.db.engine
+        try:
+            yield
+        finally:
+            engine.dispose()
 
 
 _session_db_templates = []

@@ -20,6 +20,13 @@ jobs:
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: test_db
+          # Two xdist workers run against this one server. Each test nests
+          # two db overlays, and the session engines stay open alongside
+          # them; SQLAlchemy pools keep their connections idle rather than
+          # closing them. The healthy peak of concurrent pools is already
+          # near the 100-connection default, and an unlucky overlap of the
+          # slowest tests passes it ("sorry, too many clients already").
+          POSTGRES_INITDB_ARGS: -c max_connections=300
         ports:
           - 5432:5432
         # Set health checks to wait until postgres has started
