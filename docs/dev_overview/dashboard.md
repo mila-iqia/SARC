@@ -203,13 +203,19 @@ explains the two modes, NVML and DCGM, and these false zeros.
   run ([Database tables](db_tables.md) explains how). After any other write to
   job data, run `sarc db refresh-series-day`; add `--rebuild`, which
   recomputes the whole table, after changing `MIN_USAGE` or `USAGE_STAT`.
-- **Job table.** A page of job ids is sorted on `job_series` alone, and the
-  display columns are joined afterwards. The total is a separate query, which
-  Postgres can run in parallel.
+- **Job table.** Each page is found in two steps: the jobs of the window are
+  sorted on `job_series` alone, which holds every common sort key, and only
+  the ids of the page are kept; the display columns (cluster and user names,
+  nodes, SM active) are then fetched for those ids only. The total is counted
+  by a separate query: inside the page query (`count(*) OVER ()`), it would
+  make every page process the whole filtered set and stop Postgres from
+  splitting the work across several processes.
 - Each request raises `work_mem`, the memory Postgres may use for a sort or a
   hash table before writing to disk, to 32 MB for its own transaction only.
-  `sarc parse jobs|prometheus` ends with a VACUUM and ANALYZE
-  (`sarc/db/maintenance.py`).
+- `sarc parse jobs|prometheus` ends with a VACUUM and ANALYZE
+  (`sarc/db/maintenance.py`): on tables this big, Postgres by itself would
+  only rarely clean up the rows each scrape rewrites and refresh the estimates
+  its query plans rely on.
 
 ## Page state and tracking
 
