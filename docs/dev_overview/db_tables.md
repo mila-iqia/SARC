@@ -17,7 +17,7 @@ hangs off — except `parsedates`, `healthcheckstatedb` and the two
 
 `slurm_jobs` is one row per job, as scraped from `sacct`. `jobstatisticdb` is
 one row per (job, metric name), from Prometheus. `jobstatistics_fetchdate` is
-one row per job, written when a fetch is *attempted* and whether or not
+one row per job, written when a fetch is _attempted_ and whether or not
 Prometheus answered with anything: the next `sarc fetch prometheus` skips every
 job that already has one, so a job with no metrics is not retried forever —
 those are the rows whose `jobstatistic_id` stays NULL.
@@ -32,7 +32,7 @@ a reader can only see it lag inside an in-flight transaction.
 `job_series_day` rolls `job_series` up for the dashboard's bar plots: one row
 per UTC day × (cluster, user, job state, account) of the GPU jobs, holding the
 RGU-hours of their slices in that day and how much of it was measured, used
-and wasted. It *is* a cache: the triggers on `job_series` only note the
+and wasted. It _is_ a cache: the triggers on `job_series` only note the
 (day, user) pairs a write touches, in `job_series_day_stale`, and
 `refresh_job_series_day()` recomputes those after `sarc parse jobs|prometheus`,
 `init_insert()` and `sarc db backfill-series`. Until then it lags `job_series`;
@@ -75,7 +75,7 @@ It also feeds PowerBI.
 
 `clusters` also carries the scraping watermarks `end_time_sacct` and
 `end_time_prometheus`. `sarc fetch jobs` and `sarc fetch prometheus` advance
-them on each run; `init_insert()` resyncs them from the cache.
+them on each run when using auto intervals; `init_insert()` resyncs them from the config.
 
 `gpubillingdb` and `nodegpumappingdb` are `since`-stamped JSONB snapshots
 rather than normalized rows: each is a whole mapping as it stood at a date.
@@ -106,7 +106,7 @@ is the primary key.
 
 `parsedates` and `healthcheckstatedb` have no foreign keys, hence their lone
 boxes on the diagram. The first is one resume watermark per source name, read
-by `sarc parse` when `--start` is omitted. The second is one row per check: its
+by `sarc parse` when `--since` is omitted. The second is one row per check: its
 last result and message, next to a serialized copy of its configuration that
 every run rewrites from the config file — never the source of truth, but what
 `sarc health list` prints. That stored state is what lets `sarc health run`

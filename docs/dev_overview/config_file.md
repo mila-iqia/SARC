@@ -4,7 +4,7 @@ The env var `SARC_CONFIG` can be used to specify wich config file to use; exampl
 
 ```
 % SARC_CONFIG=config/sarc-client.yaml uv run sarc health history
-% SARC_CONFIG=config/sarc-dev.yaml uv run sarc acquire jobs -d auto -c mila
+% SARC_CONFIG=config/sarc-dev.yaml uv run sarc fetch jobs -a 60 -c mila
 ```
 
 ## Config reference
