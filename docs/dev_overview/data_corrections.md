@@ -220,7 +220,7 @@ each metric to mean, std, max, median, quartiles and the 5th percentile, one
 ## One-shot repairs
 
 A parser fix only reaches the data parsed after it, unless the cache is parsed
-again. A full parse takes days ([DB initialisation](cli_db.md)) and, for jobs,
+again. A full parse takes days ([DB initialisation](../admin_docs/db.md)) and, for jobs,
 writes back the GPU types the Prometheus parse set (*Parsing jobs again*, in
 [Known gaps](#known-gaps)). Rows stored before a fix were therefore repaired
 once, by scripts in `scripts/` that touch only the rows to fix (usage in each
