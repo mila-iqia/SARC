@@ -746,7 +746,7 @@
       gpu_utilization_fp16: 'GPU util. FP16',
       gpu_utilization_fp32: 'GPU util. FP32',
       gpu_utilization_fp64: 'GPU util. FP64',
-      gpu_memory:           'GPU memory',
+      gpu_memory:           'GPU memory activity',
       system_memory:        'System memory',
     };
 
@@ -2516,7 +2516,7 @@
         { key: 'gpu_sm_occupancy_mean', label: 'SM occ',    fmt: v => v != null ? (v < 0 ? 'NaN' : usagePct(v).toFixed(1)+'%') : '—' },
         { key: 'gpu_sm_active_mean',    label: 'SM active', fmt: v => v != null ? (v < 0 ? 'NaN' : usagePct(v).toFixed(1)+'%') : '—' },
         { key: 'gpu_utilization_mean',  label: 'GPU util',  fmt: v => v != null ? (v < 0 ? 'NaN' : usagePct(v).toFixed(1)+'%') : '—' },
-        { key: 'gpu_memory_max',        label: 'Mem max',   fmt: v => v != null ? (v*100).toFixed(1)+'%' : '—', title: 'Max memory usage' },
+        { key: 'gpu_memory_max',        label: 'Mem max',   fmt: v => v != null ? (v*100).toFixed(1)+'%' : '—', title: 'Max GPU memory activity: share of time the GPU memory was being read or written, not how full it was' },
         { key: 'gpu_type',              label: 'GPU type' },
         {% if is_admin %}
         { key: 'gpu_type_rgu',          label: 'GPU type RGU', adminOnly: true,
@@ -2548,13 +2548,12 @@
       const capText = document.createElement('span');
       capText.className = 'jt-caption-text';
       // "GPU jobs": only jobs with an allocated GPU and a known RGU are listed,
-      // so this total is lower than the all-jobs counts in the per-period plot.
+      // the population of every plot.
       const from = offset + 1, to = offset + jobList.length;
       capText.textContent =
         `GPU jobs ${from.toLocaleString('en-US')}–${to.toLocaleString('en-US')} `
         + `of ${total.toLocaleString('en-US')}`;
-      capText.title = 'Only GPU jobs (allocated GPU with a known RGU) are listed; '
-        + 'CPU-only jobs are counted in the per-period bar plot but not here. '
+      capText.title = 'Only GPU jobs (allocated GPU with a known RGU) are listed, as in every plot. '
         + `Red rows: mean ${metricPretty} below the ${MIN_USAGE_EXPECTED_PERCENT} % `
         + `expected minimum (stronger red: below ${CRITICAL_USAGE_PERCENT} %).`;
       caption.appendChild(capText);

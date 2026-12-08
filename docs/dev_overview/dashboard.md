@@ -159,5 +159,6 @@ The bars of *RGU allocated vs efficiency levels* split each job's RGU·h:
 - The Betterstack token and `environment: 'production'` are hard-coded in
   `metrics.html`: a dashboard run locally or in dev reports its visits to the
   production project.
-- The job table's *Mem max* column, described as "Max memory usage", shows
-  `gpu_memory`: how busy the GPU memory was, not how much of it the job used.
+- SARC does not fetch how much GPU memory a job fills
+  (`slurm_job_memory_usage_gpu`). `gpu_memory`, the job table's *Mem max*,
+  is how busy that memory was: the share of time it was read or written.
