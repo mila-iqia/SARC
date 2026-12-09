@@ -21,4 +21,4 @@ Once you have a PostgreSQL database up and running and the config to connect to 
 
 If you just want to play around with test data, the first two steps are enough.
 
-See [cli.md] for more details about what those commands do.
+See [the CLI documentation](cli.md) for more details about what those commands do.
