@@ -176,7 +176,7 @@ explains the two modes, NVML and DCGM, and these false zeros.
 - **RGU vs target share.** A target share is the GPU budget of a cluster, or
   of one allocation on it (a compute grant to a group).
   - It comes from the CSV named by the `target_shares` key of the config:
-    `data/allocations.csv` in this repository, by default and in production.
+    `data/allocations.csv` in this repository, by default.
     `init_insert()` loads it, so a budget change ships with a deploy.
   - A job counts against it when its account is the allocation name or
     `<name>_gpu`; a budget without allocation name takes the whole cluster.

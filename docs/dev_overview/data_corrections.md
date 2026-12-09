@@ -43,9 +43,6 @@ sacct [-A <accounts>] [-s <every state>] -X -S <start> -E <end> --allusers --jso
 - `TZ=UTC` on the remote command (unless `ignore_tz_utc`), so that `-S` and
   `-E` are read as UTC.
 
-Mila's production sets neither `sacct_states_filter` nor `ignore_tz_utc`
-today: its sacct runs without `-s`, under `TZ=UTC`.
-
 ### Conversion
 
 Two converters in `jobs_utils.py`: `_convert_json_job` for the `--json` output
@@ -221,33 +218,7 @@ of the parse that call them (`sarc/patch/system.py`):
 - parsing users runs `patch_usermatch(um)` on each scraped user match, before
   it is saved (`sarc/scraping/users.py`).
 
-No patch ships with this repository. Mila's production keeps these in its
-private config repository, `sarc-config`:
-
-- `stuck_running_jobs` (`patch_jobs`) closes the stuck runs that no script
-  can date, at an end estimated by hand
-  ([Runs stuck in RUNNING](#runs-stuck-in-running)).
-- `user_dates` (`patch_usermatch`) makes some cluster accounts valid from an
-  earlier date, so that their older jobs still find their user instead of
-  being skipped (*No SARC user*, in
-  [Filters when saving](#filters-when-saving)).
-- `id_matches` (`patch_usermatch`, `patch_db`) merges each DRAC account with
-  the Mila account of the same person, as paired by the
-  [manual user matching](../admin_docs/user_matching.md).
-- `mila_ldap` (`patch_usermatch`, `patch_db`) replaces the old LDAP email of a
-  person by the new one, and merges the duplicate user the change may have
-  created ([Merging changed emails](../admin_docs/merge_emails.md)).
-
-The jobs of a merged user go to the one kept (`merge_users`).
-
-Three earlier `patch_db` patches repaired past data. Each ran at every
-`sarc parse` until its file was deleted, and running it again changed nothing:
-
-- the `gpu_utilization` rows that held SM active were renamed
-  `gpu_sm_active`;
-- the PROF statistics of past blackouts were deleted;
-- the GPU jobs parsed before their nodes were in the node → GPU map received
-  their GPU type.
+No patch ships with this repository.
 
 ## One-shot repairs
 
@@ -256,14 +227,7 @@ Parsing the whole cache again, as for a
 for jobs, writes back the GPU types the Prometheus parse set (*Parsing jobs
 again*, in [Known gaps](#known-gaps)). Rows stored before a parser fix were
 therefore repaired once, by scripts in `scripts/` that touch only the rows to
-fix (usage in each docstring):
-
-| Script | Repairs |
-|---|---|
-| `fix_closed_pending_jobs.py` | requeued runs stored PENDING: re-parses the cache value that last wrote each one, and writes its state |
-| `estimate_stuck_running_jobs.py`, `fix_stuck_running_jobs.py`, `scrape_stuck_running_jobs.py` | [runs stuck in RUNNING](#runs-stuck-in-running) |
-| `fix_gpu_util_x100.py` | `gpu_utilization` rows stored with the ×100 of exporter 0.5.0 |
-| `backfill_reservation_and_job_altered.py` | `reservation` and the `JOB_ALTERED` flag, added after the jobs were fetched: read back from the cache |
+fix. [Scripts](../scripts/README.md) describes them.
 
 The scripts that write to the database update `job_series` through its
 triggers, but leave `job_series_day` behind until the next
@@ -272,21 +236,12 @@ triggers, but leave `job_series_day` behind until the next
 ### Runs stuck in RUNNING
 
 A corrupted slurmdbd can keep finished runs RUNNING, or lose their record:
-they stay RUNNING in SARC too. They are closed in one of two ways:
+they stay RUNNING in SARC too. The scripts that close them are described in
+the *Jobs stuck in RUNNING* section of [Scripts](../scripts/README.md).
 
-- `estimate_stuck_running_jobs.py` finds an end for each, from the cache,
-  else from Prometheus, and writes it to a fix file, which
-  `fix_stuck_running_jobs.py` applies: state, end and elapsed time.
-- `scrape_stuck_running_jobs.py` asks the cluster instead (`sacct -j`) and
-  writes the answer to the cache, for the next `sarc parse jobs` to upsert.
-
-The runs that neither can date, their record gone from slurmdbd, are closed
-in Mila's production by the `stuck_running_jobs` patch, at an end estimated by
-hand: the time of the incident, or half their time limit.
-
-An end from Prometheus or by hand is not in the cache: parsing the cache again
-reopens the run, until its fix file is applied again. The patch does it by
-itself, after every `sarc parse jobs`.
+When `estimate_stuck_running_jobs.py` dates a run from Prometheus, this end is
+not in the cache. So parsing the cache again reopens the run. To close it,
+apply the fix file again with `fix_stuck_running_jobs.py`.
 
 ## Known gaps
 
@@ -314,15 +269,6 @@ itself, after every `sarc parse jobs`.
 
 **Prometheus statistics**
 
-- **`-Inf` samples** pass `_filtered_points` (`-inf < 2**47`): one of them
-  makes the mean `-inf` and the std NaN.
-- **CPU core usage** (`cpu_utilization`) comes from a counter, the CPU time
-  used so far on each core. `_counter_rates` divides the CPU time used between
-  two samples by the time between them, without any check: two samples at the
-  same time give a division by zero (an infinite or NaN usage), and a counter
-  that goes down gives a negative usage.
-- **An empty Prometheus answer** is never retried, even if the data arrive
-  later.
 - **Exporter versions mixed within a job** (nodes on different versions, or
   an upgrade while it ran): the job is judged as a whole, so some samples
   can be misread, as SM active or utilization, or as 1 % or 100 %.
