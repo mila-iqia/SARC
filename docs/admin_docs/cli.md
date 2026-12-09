@@ -87,3 +87,15 @@ As always you need to run:
 `SARC_CONFIG=config_file.yaml sarc parse prometheus`
 
 to insert the data in the database. This will skip data for jobs witch are not found in the database with a error message.
+
+# health
+
+To run the health checks of the config, run periodically:
+
+`SARC_CONFIG=config_file.yaml sarc health run --all`
+
+To see their last results, run:
+
+`SARC_CONFIG=config_file.yaml sarc health list`
+
+[Health checks](health_checks.md) describes the checks and their configuration.
