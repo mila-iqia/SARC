@@ -23,12 +23,15 @@ sarc:
         active: true
         time_interval: 1d
   users:
-    scrapers: # This is a list of scraping directives
-      - drac: # The key is the plugin name (which can be repeated)
-          # The rest is the plugin config data.
-          # See the documentation about user plugins for their config options
-          csv: "1, 2, 3"
-          csv_date: "2025-01-02"
+    scrapers: # User scraper plugins, run in the order they are listed: when two
+      # plugins describe the same person differently, the first one wins.
+      drac_member: # The key is the plugin name, which must be a registered plugin.
+        # The rest is the plugin config data.
+        # See docs/admin_docs/user_scrapers.md for the plugins available and their
+        # config options, and docs/dev_overview/user_scraper_plugins.md to write
+        # a plugin for a source that is not supported yet.
+        csv: "1, 2, 3"
+        csv_date: "2025-01-02"
   clusters:
     mila: # The cluster name. This must be the same name as slurm thinks it is
       host: login.server.mila.quebec # Host to connect to to run sacct commands
@@ -53,7 +56,9 @@ sarc:
         # can be ommited if there is no data
       start_date: "2022-04-01" # The date the cluster went online
       billing_is_gpu: true # Deprecated, can be ignored
-      user_domain: mila # The domain key for users on this cluster.  Refer to the user plugins documentation for more information
+      user_domain: mila # The domain key for users on this cluster, i.e. the key used in the
+      # associated_accounts of the user scrapers for accounts on this cluster.
+      # Refer to docs/admin_docs/user_scrapers.md for more information
       gpus_per_nodes: # Table mapping which node have which kind of GPU along with canonical mapping for RGU computations
         __DEFAULTS__:
           rtx8000: RTX8000

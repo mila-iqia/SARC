@@ -4,7 +4,7 @@ It contains links and configuration infos for various purpose:
 
 - db credentials
 - ldap credentials
-- configuration settings for cluster users scraping
+- configuration settings for cluster users scraping, see [user scrapers](user_scrapers.md)
 - clusters configurations
   - ssh credentials
   - (optionnal) prometheus credentials

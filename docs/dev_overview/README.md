@@ -7,6 +7,7 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 
 - [Database tables](db_tables.md)
 - [Underusage notifications](usage_notifications.md)
+- [User scraper plugins](user_scraper_plugins.md)
 
 <!-- The list above is what GitHub renders; this toctree is what puts the same
      pages in the Sphinx sidebar, and keeps them out of the orphan warnings. -->
@@ -17,4 +18,5 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 
 db_tables
 usage_notifications
+user_scraper_plugins
 ```

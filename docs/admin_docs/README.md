@@ -7,6 +7,7 @@ Here are pages on specific topics:
 - [Configuration](config.md)
 - [Database](db.md)
 - [Command line commands](cli.md)
+- [User scrapers](user_scrapers.md)
 - [DRAC user import](drac_user_import.md)
 - [Manual user matching](user_matching.md)
 - [Merging changed emails](merge_emails.md)
@@ -21,6 +22,7 @@ Here are pages on specific topics:
 config
 db
 cli
+user_scrapers
 drac_user_import
 user_matching
 merge_emails
