@@ -4,7 +4,7 @@ SARC does not store what the clusters report as is. This page lists what is
 corrected or filtered between the fetch and the database, and why.
 
 A **run** is one execution of a Slurm job. A requeued job has several runs
-under the same job id, told apart by their submit time.
+under the same job ID, told apart by their submit time.
 
 ## The path of the data
 
@@ -20,9 +20,10 @@ flowchart LR
     js -->|refresh after jobs/prometheus parses| jd[job_series_day]
 ```
 
-The caches keep the raw answers. A parser fix can therefore reach data stored
-before it by parsing the cache again, without asking the clusters again. The
-tables are described in [Database tables](db_tables.md).
+The caches keep the data exactly as fetched. When a bug in `sarc parse` is
+fixed, parsing the cache again corrects the rows already in the database,
+without fetching anything again. The tables are described in
+[Database tables](db_tables.md).
 
 ## Jobs (sacct)
 
@@ -37,7 +38,7 @@ sacct [-A <accounts>] [-s <every state>] -X -S <start> -E <end> --allusers --jso
 
 - `-X`: one line per job allocation, without the job steps.
 - `--duplicates`: every run of a requeued job, not only the last one. Hence
-  the job key in SARC: cluster, job id and submit time.
+  the job key in SARC: cluster, job ID and submit time.
 - `-s <every state>`, when the cluster sets `sacct_states_filter`:
   by default slurmdbd, the Slurm service that keeps the job records, selects
   jobs through their eligible time (the time a job could first start), which
@@ -45,7 +46,7 @@ sacct [-A <accounts>] [-s <every state>] -X -S <start> -E <end> --allusers --jso
 - `TZ=UTC` on the remote command (unless `ignore_tz_utc`), so that `-S` and
   `-E` are read as UTC.
 
-Production sets neither option today: its sacct runs without `-s`, under
+Mila's production sets neither option today: its sacct runs without `-s`, under
 `TZ=UTC`.
 
 ### Conversion
@@ -86,7 +87,7 @@ short: the parse stops, and nothing of that cache entry is committed.
   person.
 - **Exact duplicates** in a batch: dropped. Slurm sometimes returns the same
   record twice, and one batch upsert cannot write a row twice.
-- Everything else is upserted on (cluster, job id, submit time): a new scrape
+- Everything else is upserted on (cluster, job ID, submit time): a new scrape
   of a run replaces all its columns.
 
 ### GPU type
@@ -128,12 +129,21 @@ of the parse that call them (`sarc/patch/system.py`):
 After parsing, `sarc parse jobs` and `sarc parse prometheus` refresh
 `job_series_day` and vacuum the database (`sarc/cli/parse/__init__.py`).
 
-No patch ships with this repository. The deployment keeps long-term ones
-there: `stuck_running_jobs` (`patch_jobs`) re-closes, after every
-`sarc parse jobs`, the runs slurmdbd froze in RUNNING. Three user-data
-patches, on the `patch_usermatch` and `patch_db` hooks, correct user ids,
-credential dates and corrupted LDAP emails; they belong to user matching, not
-to this page.
+No patch ships with this repository. Mila's production keeps these:
+
+- `stuck_running_jobs` (`patch_jobs`) closes the runs left RUNNING after they
+  ended, because slurmdbd lost or froze their record. Their end is an estimate
+  made by hand: the time of the incident, or half their time limit. It closes
+  them again after every `sarc parse jobs`, as parsing the cache again reopens
+  them (*Parsing jobs again*, in [Known gaps](#known-gaps)).
+- `user_dates` (`patch_usermatch`) moves earlier the date from which some
+  cluster accounts are valid, so that their older jobs still find their user
+  instead of being skipped (*No SARC user*, in
+  [Filters when saving](#filters-when-saving)).
+- `id_matches` and `mila_ldap` (`patch_usermatch`, `patch_db`) merge the users
+  that are one person, split between a DRAC account and their other ids, or
+  by a corrupted LDAP email that `mila_ldap` fixes. The jobs of a merged user
+  go to the one kept (`merge_users`).
 
 ## Prometheus statistics
 
@@ -155,21 +165,37 @@ answer is not.
 
 Jobs of similar length share one query, split to stay under the Prometheus
 limit on points: see `get_job_time_series_batched` in `sarc/scraping/series.py`.
-Prometheus labels the samples with the job id, which all the runs of a
+Prometheus labels the samples with the job ID, which all the runs of a
 requeued job share: each run keeps only the samples between its own start and
 end.
 
 The ten metrics come from the slurm-job-exporter, a program on each compute
-node that publishes the metrics of the jobs running there: GPU utilization,
-SM active, SM occupancy, fp16/32/64 activity, memory activity and power; CPU
-core usage; system memory. The exporter of a node reads its GPUs through one
-of two NVIDIA libraries, its *mode*:
+node that publishes the metrics of the jobs running there:
 
-- **DCGM** also reads the profiling counters, or PROF: SM active, SM
+| Metric | Prometheus series | Name in SARC |
+|---|---|---|
+| GPU utilization | `slurm_job_utilization_gpu` | `gpu_utilization` |
+| SM active *| `slurm_job_sm_active_gpu` | `gpu_sm_active` |
+| SM occupancy | `slurm_job_sm_occupancy_gpu` | `gpu_sm_occupancy` |
+| fp16 activity | `slurm_job_fp16_gpu` | `gpu_utilization_fp16` |
+| fp32 activity | `slurm_job_fp32_gpu` | `gpu_utilization_fp32` |
+| fp64 activity | `slurm_job_fp64_gpu` | `gpu_utilization_fp64` |
+| memory activity | `slurm_job_utilization_gpu_memory` | `gpu_memory` |
+| power | `slurm_job_power_gpu` | `gpu_power` |
+| CPU core usage | `slurm_job_core_usage` | `cpu_utilization` |
+| system memory | `slurm_job_memory_usage` | `system_memory` |
+
+(*) Before exporter 0.5, SM active was published as `slurm_job_utilization_gpu`
+(see *SM active vs GPU utilization*, in [Corrections](#corrections)).
+
+On each node, the exporter reads the GPU metrics with one of two NVIDIA
+libraries. The library it uses is called its *mode*:
+
+- **DCGM**, which also reads the profiling counters, or PROF: SM active, SM
   occupancy and the fp16/32/64 activity come from them, and so does memory
   activity in this mode;
-- **NVML** reads only the basic metrics: a node in NVML mode publishes none
-  of the PROF ones.
+- **NVML**, which reads only the basic metrics: a node in NVML mode publishes
+  none of the PROF ones.
 
 ### Corrections
 
@@ -180,8 +206,8 @@ each metric to mean, std, max, median, quartiles and the 5th percentile, one
 - **Invalid samples are dropped**: the DCGM BLANK values (2**47 and up, meaning
   "no value") and NaN (`_filtered_points`). A metric left with no sample gets
   no row: no measurement, not a 0.
-- **Units.** GPU percentages become ratios (÷ 100). CPU usage is the rate of
-  a nanosecond counter, in cores. System memory is the bytes used over the
+- **Units.** GPU percentages become ratios (÷ 100). CPU core usage is the rate
+  of a nanosecond counter, in cores. System memory is the bytes used over the
   allocated memory, and is skipped when the allocation is 0. Power stays in
   mW.
 - **std with ddof=0**: the samples of a finished job are the whole population,
@@ -190,16 +216,21 @@ each metric to mean, std, max, median, quartiles and the 5th percentile, one
   `slurm_job_utilization_gpu` carried SM active before exporter 0.5, and the
   true utilization since; in NVML mode it was always the true utilization.
   The exporter gives neither its version nor its mode, so
-  `gpu_activity_series` infers them from the series of the job:
+  `gpu_activity_series` infers them from the series of the job, checked in
+  this order:
 
-  | Series of the job | Exporter | `slurm_job_utilization_gpu` holds |
-  |---|---|---|
-  | `slurm_job_sm_active_gpu` | 0.5 or later, DCGM | the true utilization |
-  | SM occupancy, without the above | before 0.5, DCGM | SM active |
-  | neither | NVML, or DCGM with unreadable PROF | the true utilization |
-
-  The last row is safe: in DCGM mode, an exporter before 0.5 publishes a
-  utilization only when it can read SM active, and then SM occupancy too.
+  1. The job has `slurm_job_sm_active_gpu`, which only exporter 0.5 and later
+     publish. This series holds SM active, and `slurm_job_utilization_gpu`
+     holds the true utilization.
+  2. Otherwise, the job has `slurm_job_sm_occupancy_gpu`. DCGM reads SM
+     occupancy and SM active together, so SM active was readable, yet it has
+     no series of its own: the exporter is older than 0.5. So
+     `slurm_job_utilization_gpu` holds SM active, and the job has no true
+     utilization.
+  3. Otherwise, SM active was not readable: NVML mode, or DCGM mode with PROF
+     unreadable. In DCGM mode, an exporter older than 0.5 publishes no
+     utilization when it cannot read SM active. So `slurm_job_utilization_gpu`,
+     if present, holds the true utilization.
 - **The ×100 of exporter 0.5.0.** In DCGM mode, 0.5.0 sent the utilization
   times 100: 50 % as 5000, 1 % as 100. Every other version sends 0 to 100, so
   a sample at 100 means 1 % under 0.5.0 and 100 % under any other. Values
@@ -219,10 +250,11 @@ each metric to mean, std, max, median, quartiles and the 5th percentile, one
 
 ## One-shot repairs
 
-A parser fix only reaches the data parsed after it, unless the cache is parsed
-again. A full parse takes days ([DB initialisation](../admin_docs/db.md)) and, for jobs,
-writes back the GPU types the Prometheus parse set (*Parsing jobs again*, in
-[Known gaps](#known-gaps)). Rows stored before a fix were therefore repaired
+Fixing a bug in `sarc parse` does not change the rows already in the database,
+until the cache is parsed again. A full parse
+([DB initialisation](../admin_docs/db.md)) takes days on a large cache and, for
+jobs, writes back the GPU types the Prometheus parse set (*Parsing jobs again*,
+in [Known gaps](#known-gaps)). Rows stored before a fix were therefore repaired
 once, by scripts in `scripts/` that touch only the rows to fix (usage in each
 docstring):
 
@@ -241,10 +273,10 @@ The runs stuck in RUNNING are closed in one of two ways:
 - `scrape_stuck_running_jobs.py` asks the cluster instead (`sacct -j`) and
   writes the answer to the cache, for the next `sarc parse jobs` to upsert.
 
-Three earlier repairs were `patch_db` patches, kept with the deployment
+Three earlier repairs were `patch_db` patches, kept in production config (private repository `sarc-config`)
 rather than in this repository: `gpu_utilization` rows that held SM active
 renamed to `gpu_sm_active`; the PROF statistics of past blackouts deleted;
-GPU jobs parsed before their nodes were in the node → GPU map given their GPU
+GPU jobs parsed before their nodes were in the `node → GPU map` given their GPU
 type. Each ran at every `sarc parse` until its file was deleted; being
 idempotent, the repeats changed nothing.
 
@@ -252,37 +284,37 @@ idempotent, the repeats changed nothing.
 
 **Jobs (sacct)**
 
-1. **Jobs with several GPU types.** When the TRES hold several
-   `gres/gpu:<type>` entries, the last one sets both the type and the count:
-   the GPU count is too low.
-2. **Jobs skipped for lack of a user** are not retried when the user appears:
-   parse the cache again (`sarc parse jobs --since`).
-3. **Parsing jobs again** writes back the sacct or node GPU type over the one
-   the Prometheus parse set.
-4. **Late changes in Slurm.** sacct lists a run only in the windows that
-   overlap its life, from eligible time to end. Once the regular scrapes are
-   past its end, a later change of its record (a stuck run finally closed,
-   say) never reaches SARC: only `sacct -j` gets it, as
-   `scrape_stuck_running_jobs.py` does.
-5. **GPU jobs without a harmonized type** have no RGU, so they are outside
-   the dashboard. A job asking for any GPU (`--gres=gpu:1`), parsed before
-   its nodes were in the node → GPU map, gets a type only from its
-   Prometheus series or from parsing it again. Until then it has none, and
-   silently: `fix_gpu_types` retries and logs only jobs that carry a raw type.
+- **Jobs with several GPU types.** When the TRES hold several
+  `gres/gpu:<type>` entries, the last one sets both the type and the count:
+  the GPU count is too low.
+- **Jobs skipped for lack of a user** are not retried when the user appears:
+  parse the cache again (`sarc parse jobs --since`).
+- **Parsing jobs again** writes back the sacct or node GPU type over the one
+  the Prometheus parse set. It also reopens the stuck runs whose end the cache
+  lacks (estimated from Prometheus or by hand), until their fix file is
+  applied again, by the script or by a `patch_jobs` patch.
+- **Late changes in Slurm.** sacct lists a run only in the windows that
+  overlap its life, from eligible time to end. Once the regular scrapes are
+  past its end, a later change of its record (a stuck run finally closed,
+  say) never reaches SARC: only `sacct -j` gets it, as
+  `scrape_stuck_running_jobs.py` does.
+- **GPU jobs without a harmonized type** have no RGU, so they are outside
+  the dashboard. A job asking for any GPU (`--gres=gpu:1`), parsed before
+  its nodes were in the `node → GPU` map, gets a type only from its
+  Prometheus series or from parsing it again. Until then it has none, and
+  silently: `fix_gpu_types` retries and logs only jobs that carry a raw type.
 
 **Prometheus statistics**
 
-6. **`-Inf` samples** pass `_filtered_points` (`-inf < 2**47`): one of them
-   makes the mean `-inf` and the std NaN.
-7. **CPU counter.** Two samples with the same timestamp make `_counter_rates`
-   divide by zero (NaN or infinite rate); a counter reset, when the exporter
-   restarts, gives a negative rate.
-8. **Old NaN rows stay**: stds of a single sample from before ddof=0, and
-   all-NaN rows of the former code. Jobs with statistics are never fetched
-   again, so nothing recomputes them. Filter float metrics with `is_real`
-   (`sarc/db/job_series.py`).
-9. **An empty Prometheus answer** is never retried, even if the data arrive
-   later.
-10. **Exporter versions mixed within a job** (nodes on different versions, or
-    an upgrade while it ran): the job is judged as a whole, so some samples
-    can be misread, as SM active or utilization, or as 1 % or 100 %.
+- **`-Inf` samples** pass `_filtered_points` (`-inf < 2**47`): one of them
+  makes the mean `-inf` and the std NaN.
+- **CPU core usage** (`cpu_utilization`) comes from a counter, the CPU time
+  used so far on each core. `_counter_rates` divides the CPU time used between
+  two samples by the time between them, without any check: two samples at the
+  same time give a division by zero (an infinite or NaN usage), and a counter
+  that goes down gives a negative usage.
+- **An empty Prometheus answer** is never retried, even if the data arrive
+  later.
+- **Exporter versions mixed within a job** (nodes on different versions, or
+  an upgrade while it ran): the job is judged as a whole, so some samples
+  can be misread, as SM active or utilization, or as 1 % or 100 %.
