@@ -64,7 +64,7 @@ The parse is done with:
 
 `SARC_CONFIG=config_file.yaml sarc parse jobs`
 
-`parse` will reject jobs that have no matching users in the database, that have no slurm group or that are marked as RUNNING past their time_limit if a record for the job is found in the database. In all cases the job is just not writted to the database and the data stays in the cache.
+`parse` will reject jobs that have no matching users in the database, that have no slurm group or that are marked as RUNNING past their time_limit if a record for the job is found in the database. In all cases the job is just not written to the database and the data stays in the cache. On a cluster whose `sacct_bin` points to `fastsacct`, a job with no slurm group raises an error instead. [Data corrections](../dev_overview/data_corrections.md) lists all the filters.
 
 # prometheus
 
