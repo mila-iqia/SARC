@@ -74,7 +74,7 @@ short: the parse stops, and nothing of that cache entry is committed.
 
 `parse_cache_entry` in `sarc/scraping/jobs.py`:
 
-- **Unknown cluster** in the cache key: the entry is skipped.
+- **Unknown cluster** in a cache key: the jobs under that key are skipped.
 - **RUNNING past its time limit, and already in the database**: skipped. A
   corrupted slurmdbd on some clusters keeps finished runs RUNNING forever,
   their elapsed time growing past the limit
@@ -107,11 +107,11 @@ sometimes wrong, so for GPU jobs only:
    RGU. If the nodes of the job give no name, or different ones, the type
    stays NULL.
 3. **Repaired** at the end of `sarc parse jobs` by `fix_gpu_types`
-   (`sarc/scraping/gpu_fixes.py`), which retries the GPU jobs left without a
-   harmonized name, node by node. Nodes giving several names of equal RGU (an
-   A100 PCIe and an A100 SXM, say) yield a compound name `"A, B"`, added to
-   `gpurgudb` with that RGU. A harmonized name missing from `gpurgudb` is a
-   configuration error: the parse stops.
+   (`sarc/scraping/gpu_fixes.py`), which retries, node by node, the GPU jobs
+   that have a Slurm type but no harmonized name. Nodes giving several names
+   of equal RGU (an A100 PCIe and an A100 SXM, say) yield a compound name
+   `"A, B"`, added to `gpurgudb` with that RGU. A harmonized name missing from
+   `gpurgudb` is a configuration error: the parse stops.
 4. **Overwritten** later by `sarc parse prometheus`, with the `gpu_type` label
    of the Prometheus series of the job, harmonized the same way.
 
