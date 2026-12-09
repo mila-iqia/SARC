@@ -5,6 +5,7 @@ This documents what you need to know to administer a SARC instance.
 Here are pages on specific topics:
 
 - [Configuration](config.md)
+- [Authentication & access control](authentication.md)
 - [Database](db.md)
 - [Command line commands](cli.md)
 - [User scrapers](user_scrapers.md)
@@ -20,6 +21,7 @@ Here are pages on specific topics:
 :maxdepth: 1
 
 config
+authentication
 db
 cli
 user_scrapers

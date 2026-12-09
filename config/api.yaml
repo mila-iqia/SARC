@@ -1,5 +1,5 @@
 sarc:
-  api:
+  server:
     auth:
       server_metadata_url: https://accounts.google.com/.well-known/openid-configuration
       secret_key: PLACEHOLDER
@@ -10,10 +10,10 @@ sarc:
         prompt: select_account
       capabilities:
         guest_capabilities: []
-        default_capabilities: [user]
+        default_capabilities: [query]
         user_overrides:
           olivier.breuleux@mila.quebec: [admin]
         user_file: ./permissions.yaml
         graph:
           user_management: []
-          user: []
+          query: []
