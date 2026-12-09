@@ -59,8 +59,11 @@ billing setup of each cluster rather than to the GPUs used.
   Otherwise a three-week job would fill one weekly bar, and the first bar of
   a range would miss the jobs submitted before it. A run, one execution of a
   job (a requeued job has several), ends at `start_time + elapsed_time`, not
-  at `end_time`, so its slices add up to the `elapsed_time` the cost columns
-  use. A job that never ran counts nowhere.
+  at `end_time`. Its slices then add up to its `elapsed_time`, on which the
+  cost columns of `job_series` are built (`allocated_gpu_cost` is
+  RGU × `elapsed_time`). So the dashboard counts a job for the same RGU·h as
+  the usage notifications, which read those columns. A job that never ran
+  counts nowhere.
 - **Two exceptions, on purpose:** two views select jobs by submit time
   instead (see [Tiles](#tiles)). They describe jobs, not a slice of time.
 - **UTC, half-open windows.** A window runs from midnight UTC of its start
