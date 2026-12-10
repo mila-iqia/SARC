@@ -9,3 +9,4 @@ Welcome to SARC's documentation!
    api
    dev_overview/README
    admin_docs/README
+   scripts/README

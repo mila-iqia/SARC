@@ -5,8 +5,10 @@ This documents what you need to know to administer a SARC instance.
 Here are pages on specific topics:
 
 - [Configuration](config.md)
+- [Authentication & access control](authentication.md)
 - [Database](db.md)
 - [Command line commands](cli.md)
+- [User scrapers](user_scrapers.md)
 - [DRAC user import](drac_user_import.md)
 - [Manual user matching](user_matching.md)
 - [Merging changed emails](merge_emails.md)
@@ -19,8 +21,10 @@ Here are pages on specific topics:
 :maxdepth: 1
 
 config
+authentication
 db
 cli
+user_scrapers
 drac_user_import
 user_matching
 merge_emails

@@ -6,7 +6,9 @@ For more precise details, always refer to the code;
 Some specific topics are more detailed in the `docs/` folder, this section is only meant to have an overview of the project.
 
 - [Database tables](db_tables.md)
+- [Authentication & authorization](authentication.md)
 - [Underusage notifications](usage_notifications.md)
+- [User scraper plugins](user_scraper_plugins.md)
 
 <!-- The list above is what GitHub renders; this toctree is what puts the same
      pages in the Sphinx sidebar, and keeps them out of the orphan warnings. -->
@@ -16,5 +18,7 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 :maxdepth: 1
 
 db_tables
+authentication
 usage_notifications
+user_scraper_plugins
 ```

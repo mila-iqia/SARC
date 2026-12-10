@@ -55,7 +55,10 @@ must be time-aware — a naive one comes back as a 422.
 A token is issued by https://sarc.mila.quebec/token, in the ``refresh_token``
 field of its answer. That route, like ``/login`` and ``/auth``, comes from the
 ``easy_oauth`` manager configured under the ``server.auth`` config key and
-mounted by ``sarc/api/app.py``.
+mounted by ``sarc/api/app.py``. See
+:doc:`admin_docs/authentication` for how tokens, capabilities and access are
+configured, and :doc:`dev_overview/authentication` for how auth is applied to
+endpoints.
 
 ``SarcClient.load()`` is the other door, for a client configured from a
 ``sarc.client`` block in the configuration file rather than in code.
