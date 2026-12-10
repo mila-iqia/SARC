@@ -7,6 +7,7 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 
 - [Database tables](db_tables.md)
 - [Authentication & authorization](authentication.md)
+- [Writing a health check](health_checks.md)
 - [Underusage notifications](usage_notifications.md)
 - [User scraper plugins](user_scraper_plugins.md)
 
@@ -19,6 +20,7 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 
 db_tables
 authentication
+health_checks
 usage_notifications
 user_scraper_plugins
 ```
