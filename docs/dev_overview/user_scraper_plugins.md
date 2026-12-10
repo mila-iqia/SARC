@@ -461,8 +461,9 @@ sarc:
         api_key: "~CRYPT~..."
 ```
 
-Remember to encrypt the secrets — `sarc patch` / the procedure in
-[config](../admin_docs/config.md).
+Remember to encrypt the secrets with the plugin-specific `serieux patch`
+command given in the *Secrets* section of
+[user scrapers](../admin_docs/user_scrapers.md).
 
 ### 4. Test it
 
