@@ -9,6 +9,8 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 - [Authentication & authorization](authentication.md)
 - [Writing a health check](health_checks.md)
 - [Underusage notifications](usage_notifications.md)
+- [Data corrections](data_corrections.md)
+- [Dashboard](dashboard.md)
 - [User scraper plugins](user_scraper_plugins.md)
 
 <!-- The list above is what GitHub renders; this toctree is what puts the same
@@ -22,5 +24,7 @@ db_tables
 authentication
 health_checks
 usage_notifications
+data_corrections
+dashboard
 user_scraper_plugins
 ```

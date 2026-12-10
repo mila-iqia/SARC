@@ -239,9 +239,7 @@ def parse_cache_entry(
             entry_cluster = clusters_cache.get(entry_cluster_name)
             if entry_cluster is None:
                 raise ValueError(
-                    "Unknown cluster name % for job id %s",
-                    entry_cluster_name,
-                    entry["job_id"],
+                    f"Unknown cluster name {entry_cluster_name} for job id {entry['job_id']}"
                 )
             entry["cluster_id"] = entry_cluster.id
 
