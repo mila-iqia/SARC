@@ -58,7 +58,7 @@ Three things about this mapping that matter in practice:
 Options marked **encrypted** below are secrets. They may be given in clear text
 but should be encrypted with serieux before the config is stored or deployed —
 run
-`serieux patch -m sarc.users.plugin_module:PluginConfig path/to/config.yaml:sarc.users.plugin_name`
+`serieux patch -m sarc.users.plugin_module:PluginConfig path/to/config.yaml:sarc.users.scrapers.plugin_name`
 to patch the specific config plugin. Because of the indirection due to plugin
 loading in the config, you need to patch the specific plugin config to actually
 encrypt its options and the generic patch will not do it. `sarc encrypt rotate`
