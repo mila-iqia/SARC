@@ -364,11 +364,12 @@ user cache data as the database can be rebuilt from that.
 - The parse fails on an insert because someone changed their email: see
   [Merging changed emails](merge_emails.md).
 - Errors in the parse log mentioning overlapping dates or a supervisor that is
-  not found: these affect one user at a time. The database write is traced and
-  its exceptions are logged rather than raised, so the run continues and every
-  other user is still updated — but the user in the log message is **not**. Fix
-  the underlying identity conflict (the link above) and let the next run
-  pick the data up.
+  not found. For a user already in the database, the error is logged and the
+  run continues: every other user is still updated, but the user in the log
+  message is **not** fully updated. For a new user, the same error stops
+  `sarc parse users`: nothing from the current cache entry is saved, and the
+  next run fails on the same entry. Fix the underlying identity conflict (the
+  link above) and let the next run pick the data up.
 
 ## Adding a plugin for a source SARC does not support
 
