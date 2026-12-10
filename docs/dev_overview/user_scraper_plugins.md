@@ -381,9 +381,7 @@ class MySourceScraper(UserScraper[MySourceConfig]):
                 sort_sub=i,
                 matching_id=MatchID(name="my_source", mid=record["id"]),
                 # declare the ids the same person is known under elsewhere
-                known_matches={
-                    MatchID(name="mila_ldap", mid=record["email"].lower())
-                },
+                known_matches={MatchID(name="mila_ldap", mid=record["email"].lower())},
                 associated_accounts={"mila": creds},
             )
 

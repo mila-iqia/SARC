@@ -194,7 +194,8 @@ async def _dash_login_redirect(request: Request) -> None:
     auth = config.server.auth
     if auth is None:
         return
-    await auth.ensure_email(request)   # anonymous ⇒ 307 to /login
+    await auth.ensure_email(request)  # anonymous ⇒ 307 to /login
+
 
 router = APIRouter(
     prefix="/dash",
