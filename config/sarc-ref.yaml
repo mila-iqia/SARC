@@ -17,8 +17,8 @@ sarc:
   health_monitor:
     parameterizations: { "key": ["val1", "val2"] } # Parameterizations for the checks
     checks:
-      prometheus_stats_coverage: # This is an example of a check config, see the documentation about
-        # health checks for the different checks available and their parameters
+      prometheus_stats_coverage: # This is an example of a check config, see
+        # docs/admin_docs/health_checks.md for the different checks available and their parameters
         $class: "sarc.alerts.usage_alerts.prometheus_stats_coverage:PrometheusStatsCoverageCheck"
         active: true
         time_interval: 1d
