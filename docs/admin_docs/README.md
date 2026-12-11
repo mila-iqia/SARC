@@ -11,6 +11,7 @@ Here are pages on specific topics:
 - [Command line commands](cli.md)
 - [Health checks](health_checks.md)
 - [User scrapers](user_scrapers.md)
+- [Patches](patches.md)
 - [Merging changed emails](merge_emails.md)
 
 <!-- The list above is what GitHub renders; this toctree is what puts the same
@@ -27,5 +28,6 @@ db
 cli
 health_checks
 user_scrapers
+patches
 merge_emails
 ```

@@ -121,7 +121,9 @@ references should live.
 fetch and read by every parse, on every machine that does either, and it is
 the copy you back up (step 2) — put it on durable, roomy storage. `patches`
 holds the data corrections applied at parse time; an empty directory is fine
-to start (see [Data corrections](../dev_overview/data_corrections.md)).
+to start (see [Patches](patches.md), and
+[Data corrections](../dev_overview/data_corrections.md) for what the parse
+corrects by itself).
 
 **Split it when one file is too coarse.** Any block can move into its own file
 (`users: users.yaml`, `clusters: clusters.yaml`, …), pulled in by `$include`

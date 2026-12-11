@@ -11,6 +11,7 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 - [Writing a health check](health_checks.md)
 - [Underusage notifications](usage_notifications.md)
 - [Data corrections](data_corrections.md)
+- [The patch system](patches.md)
 - [Dashboard](dashboard.md)
 - [User scraper plugins](user_scraper_plugins.md)
 - [Report uploads](report_uploads.md)
@@ -28,6 +29,7 @@ cache
 health_checks
 usage_notifications
 data_corrections
+patches
 dashboard
 user_scraper_plugins
 report_uploads

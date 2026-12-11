@@ -171,7 +171,7 @@ Encrypts a whole file: it is read, parsed as JSON, and rewritten as a single `~C
 
 `sarc encrypt append --path path/to/file.json --key some-key --value some-value`
 
-Adds one entry to a whole-file encrypted JSON dictionary: the file is decrypted, `key` is set to `value`, and it is re-encrypted in place. This can be used for mappings used by patches that contain sensitive data.
+Adds one entry to a whole-file encrypted JSON dictionary: the file is decrypted, `key` is set to `value`, and it is re-encrypted in place. This can be used for mappings used by [patches](patches.md) that contain sensitive data.
 
 ## encrypt rotate
 
