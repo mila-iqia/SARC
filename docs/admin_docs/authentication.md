@@ -134,8 +134,7 @@ match a user row scraped by the `mila_ldap` scraper (its matching id equals
 their email). An authenticated person who is not in the database yet gets a
 **403** on `/v0` queries and `/dash`. This normally resolves itself once the
 user scraper has run; if a legitimate user is rejected, check their
-scraping/matching (see [user scrapers](user_scrapers.md) and
-[manual user matching](user_matching.md)).
+scraping/matching (see [manual user scrapers](user_scrapers.md#manual))
 
 ## Tokens: issuing and revoking
 
