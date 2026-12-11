@@ -7,6 +7,7 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 
 - [Database tables](db_tables.md)
 - [Authentication & authorization](authentication.md)
+- [The file cache](cache.md)
 - [Writing a health check](health_checks.md)
 - [Underusage notifications](usage_notifications.md)
 - [Data corrections](data_corrections.md)
@@ -23,6 +24,7 @@ Some specific topics are more detailed in the `docs/` folder, this section is on
 
 db_tables
 authentication
+cache
 health_checks
 usage_notifications
 data_corrections
