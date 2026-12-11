@@ -8,6 +8,7 @@ It contains links and configuration infos for various purpose:
 - clusters configurations
   - ssh credentials
   - (optionnal) prometheus credentials
+  - (optional) diskusage scrapers, see [Command line commands](cli.md)
   - various settings
 
 see [sarc-ref.yaml](../../config/sarc-ref.yaml) for reference.

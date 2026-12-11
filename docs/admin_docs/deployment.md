@@ -361,7 +361,9 @@ Everything SARC needs to read each cluster, under `clusters.<name>`:
   [Command line commands](cli.md)); `slurm_conf_host_path` covers clusters
   whose `slurm.conf` is not at `/etc/slurm/slurm.conf`. `sacct_states_filter`
   turns on the per-state query for clusters whose slurmdbd misses jobs with
-  the default window query.
+  the default window query. `diskusage` lists the disk-usage scrapers to run
+  on the login node — leave it out to skip the cluster in
+  `sarc fetch diskusage` (step 9).
 - **What the cluster means in time and space.** `timezone` and `start_date`
   (the fetches never go back past it); `user_domain`, the identity domain this
   cluster's accounts belong to, which must match what the user scrapers
@@ -407,6 +409,7 @@ the environment, one run per stream at a time.
 | 2     | slurmconfig | `sarc fetch slurmconfig -c <all>`, `sarc parse slurmconfig`                           | daily; hardware moves slowly           |
 | 3     | jobs        | `sarc fetch jobs -c <all> -a 60 --max-intervals N`, `sarc parse jobs`                 | hourly (the `-a 60` intervals)         |
 | 4     | prometheus  | `sarc fetch prometheus -c <all> --max_jobs N --after <date>`, `sarc parse prometheus` | often, in capped batches               |
+| 5     | diskusage (optional) | `sarc fetch diskusage -c <all>`, `sarc parse diskusage --from <date>`             | daily if configured; parse is manual   |
 
 **Let the interval machinery catch up for you.** `fetch jobs` resumes from the
 database timestamp (from `start_date` the first time) and walks forward oldest
@@ -416,6 +419,26 @@ that were never successfully queried — and `--max_jobs` caps each run per
 cluster; a job can only get its statistics after it ends, so fresh jobs
 missing theirs is normal. Parses can run right after their fetch or on a
 schedule of their own: they pick up where the last parse left off either way.
+
+**Optional: disk usage.** If the clusters of step 8 have a `diskusage` list,
+add `sarc fetch diskusage -c <all>` and `sarc parse diskusage --from <date>` to
+the schedule. Unlike the other parses this one keeps no resume watermark:
+`--from` is mandatory, nothing is remembered between runs, and parsing twice
+over a window duplicates the reports — track the last parsed date yourself
+(the fetch writes one timestamped entry per run, so the cache tells you what
+should have been parsed).
+
+> [!WARNING]
+> The diskusage stream is untested in production and may have strange
+> problems. It is exercised only against recorded DRAC reports in the test
+> suite; no live deployment runs it today. Expect rough edges: the parser
+> asserts on the exact DRAC report layout and dies on an unexpected line
+> (`diskusage_report` is DRAC's tool, another organisation's clusters will not
+> have it), a failed fetch is logged and skipped with exit code 0, and the
+> insert-only parse means a botched run must be cleaned up with SQL. The
+> cache entries are never touched by the parse, so you can always fix the
+> problem and re-parse. The commands and their options are in
+> [Command line commands](cli.md).
 
 **Optional: usage notifications.** If the instance sends usage and underusage
 reports over Slack (the `notifications` block), it rides the same scheduler

@@ -88,6 +88,26 @@ As always you need to run:
 
 to insert the data in the database. This will skip data for jobs witch are not found in the database with a error message.
 
+# diskusage
+
+To fetch disk usage reports into the cache for the specified clusters, run:
+
+`SARC_CONFIG=config_file.yaml sarc fetch diskusage -c cluster1 cluster2 ...`
+
+What is fetched for each cluster comes from the `diskusage` list in its config: one entry per scraper to run, `name` selects the scraper and `params` holds its options (see [sarc-ref.yaml](../../config/sarc-ref.yaml)). Clusters with no `diskusage` list are skipped. The built-in scraper is `drac`: it runs `diskusage_report --project --all_users` over SSH on the cluster's login node and caches the raw report together with the cluster name and the fetch time. Its only option is `diskusage_path` (default `diskusage_report`), for clusters where the command is not on the PATH.
+
+Each run writes a single entry to the `disk_usage` subdirectory of the cache, holding one item per scraper, keyed by scraper name. Like `fetch users`, a scraper that fails — unknown name, invalid params, SSH error — is logged and skipped, and the command still exits 0: check the log, not the exit code.
+
+To parse the fetched data run:
+
+`SARC_CONFIG=config_file.yaml sarc parse diskusage --from 2025-01-01`
+
+This stream is the exception to the [fetch and parse split](#fetch-and-parse-split): there is no resume watermark for it. `--from` is mandatory and nothing is remembered between runs, so every run parses all cache entries from that date onward. A naive date is interpreted as UTC.
+
+Parsing inserts one `diskusage_reports` row per cache entry, with a `diskusage_groups` and `diskusage_users` row for each project and user in the report (see [db tables](../dev_overview/db_tables.md)). It plainly inserts — parsing twice over a window duplicates the reports in it, so advance `--from` past what you have already parsed, and clean up duplicates by hand if you did re-parse a window. A cache entry written by a scraper that is no longer registered makes the parse fail.
+
+The data is insert-only history: nothing prunes the reports, and nothing re-reads the database except direct SQL.
+
 # health
 
 To run the health checks of the config, run periodically:
