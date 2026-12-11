@@ -42,6 +42,15 @@ sarc:
       accounts: # list of slurm accounts to fetch job data for. Fetch data for all jobs if left empty
         - abc
         - def
+      diskusage: # Optional list of disk-usage scrapers, run on this cluster by
+      # `sarc fetch diskusage` and read back by `sarc parse diskusage`
+      # (see docs/admin_docs/cli.md). Each entry names a scraper and its params.
+      # The built-in scraper `drac` runs `diskusage_report --project --all_users`
+      # over SSH; its only param is `diskusage_path`, for clusters where that
+      # command is not on the PATH.
+      - name: drac
+        params:
+          diskusage_path: "diskusage_report"
       sacct_bin: "/opt/slurm/bin/sacct" # Path to the sacct binary on the cluster
       sacct_states_filter: false # If true, the job fetch passes the list of job states
       # (PD,R,S,CD,CA,F,TO,NF,PR,BF,DL,OOM,RQ,RS,RV) to sacct with -s/--states. slurm filters

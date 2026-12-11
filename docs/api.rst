@@ -74,5 +74,8 @@ endpoints.
 API Reference
 -------------
 
+The one endpoint that is public and takes a file upload, ``POST /upload-report``,
+has its own page: :doc:`dev_overview/report_uploads`.
+
 .. openapi:: openapi.json
    :examples:

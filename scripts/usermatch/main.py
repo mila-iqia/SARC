@@ -8,7 +8,7 @@ Loads all users from the SARC database and serves a local web page with two view
     falling back to the CCI ("drac_member") when no username is known.
 
 Usage:
-    SARC_CONFIG=config/sarc-prod.yaml SARC_MODE=scraping uv run python scripts/usermatch/main.py
+    SARC_CONFIG=config/sarc-prod.yaml uv run python scripts/usermatch/main.py
 """
 
 import argparse

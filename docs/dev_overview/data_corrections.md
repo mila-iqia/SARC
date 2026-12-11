@@ -210,15 +210,17 @@ each metric to mean, std, max, median, quartiles and the 5th percentile, one
 
 A deployment corrects its own data with patches: Python files in the
 `patches` directory of the config, which every `sarc` command loads
-(`sarc/cli/__init__.py`). A patch registers functions on hooks, named points
-of the parse that call them (`sarc/patch/system.py`):
+(`sarc/cli/__init__.py`). A patch registers functions on endpoints, named
+points of the parse that call them (`sarc/patch/system.py`):
 
-- every `sarc parse` starts with the `patch_db(sess)` hook;
-- `sarc parse jobs` ends with the `patch_jobs(sess)` hook;
+- every `sarc parse` starts with the `patch_db(sess)` endpoint;
+- `sarc parse jobs` ends with the `patch_jobs(sess)` endpoint;
 - parsing users runs `patch_usermatch(um)` on each scraped user match, before
   it is saved (`sarc/scraping/users.py`).
 
-No patch ships with this repository.
+No patch ships with this repository: what is registered on those endpoints
+belongs to the config. [The patch system](patches.md) is how the mechanism
+works, [Patches](../admin_docs/patches.md) how a site writes and deploys them.
 
 ## One-shot repairs
 
