@@ -50,14 +50,14 @@ name, the other two name it explicitly.
 
 ```python
 @register
-def patch_jobs(sess): ...      # the endpoint is the function's name
+def patch_jobs(sess): ...  # the endpoint is the function's name
 
 
 @register("patch_db")
-def repair(sess): ...          # any function name, any endpoint
+def repair(sess): ...  # any function name, any endpoint
 
 
-register("patch_db", repair)   # not a decorator
+register("patch_db", repair)  # not a decorator
 ```
 
 The function is returned unchanged, and nothing deduplicates: a file loaded

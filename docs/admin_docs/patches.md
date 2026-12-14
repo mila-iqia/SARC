@@ -9,8 +9,9 @@ from sarc.patch import register
 
 
 @register
-def patch_usermatch(um):
-    ...  # what this deployment knows about this user, and SARC's parser does not
+def patch_usermatch(
+    um,
+): ...  # what this deployment knows about this user, and SARC's parser does not
 ```
 
 Use one when the problem is yours — the DRAC username that changed, the GPU
@@ -102,6 +103,7 @@ assert document.get("version") == 1, "unsupported fix file version"
 # Trigger the import of all the database table classes
 get_meta()
 
+
 @register
 def patch_jobs(sess) -> None:
     for entry in document["jobs"]:
@@ -173,12 +175,12 @@ two halves in the same file, the way the email-mapping patch does:
 
 ```python
 @register
-def patch_usermatch(um):   # from now on
+def patch_usermatch(um):  # from now on
     ...
 
 
 @register
-def patch_db(sess):        # and for what is already stored
+def patch_db(sess):  # and for what is already stored
     ...
 ```
 
@@ -221,7 +223,8 @@ from pathlib import Path
 from serieux.features.encrypt import EncryptionKey
 
 MAPPING = EncryptionKey(os.environ["SERIEUX_PASSWORD"]).decrypt(
-    (Path(__file__).parent / "mapping.json").read_text())
+    (Path(__file__).parent / "mapping.json").read_text()
+)
 ```
 
 so the parse needs `SERIEUX_PASSWORD` in its environment, which it needs for the
