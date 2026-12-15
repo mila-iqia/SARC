@@ -148,7 +148,7 @@ class MilaLDAPScraper(UserScraper[MilaLDAPConfig]):
                 if creds.values != []:
                     yield UserMatch(
                         display_name=IdentityValue(
-                            authoritative=user_raw["displayName"][0]
+                            suggested=user_raw["displayName"][0]
                         ),
                         email=IdentityValue(authoritative=user_raw["mail"][0].lower()),
                         sort_sub=i,
