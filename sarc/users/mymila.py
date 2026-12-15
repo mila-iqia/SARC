@@ -50,7 +50,13 @@ from enum import IntEnum, unique
 from serieux.features.encrypt import Secret
 
 from sarc.models.user import MemberType
-from sarc.scraping.users import MatchID, UserMatch, UserScraper, _builtin_scrapers
+from sarc.scraping.users import (
+    IdentityValue,
+    MatchID,
+    UserMatch,
+    UserScraper,
+    _builtin_scrapers,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -160,8 +166,10 @@ class MyMilaScraper(UserScraper[MyMilaConfig]):
             if first_name is None:
                 first_name = record[Headers.First_Name]
             um = UserMatch(
-                display_name=f"{first_name} {record[Headers.Last_Name]}",
-                email=record[Headers.MILA_Email].lower(),
+                display_name=IdentityValue(
+                    authoritative=f"{first_name} {record[Headers.Last_Name]}"
+                ),
+                email=IdentityValue(authoritative=record[Headers.MILA_Email].lower()),
                 sort_sub=i,
                 matching_id=MatchID(
                     name="mila_ldap", mid=record[Headers.MILA_Email].lower()

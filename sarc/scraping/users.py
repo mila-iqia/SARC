@@ -60,8 +60,10 @@ class IdentityValue(BaseModel):
     authoritative: str | None = None
     suggested: str | None = None
 
-    # Reference scrapers keep passing plain strings (or None for unknown):
-    # those are authoritative values.
+    # Built-in scrapers spell out the authority of their values by building
+    # IdentityValue; plain strings (or None for unknown) are still accepted,
+    # so external plugins written before this field existed keep working and
+    # count as reference sources.
     @model_validator(mode="before")
     @classmethod
     def _plain_string_is_authoritative(cls, data: Any) -> Any:
