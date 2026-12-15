@@ -11,6 +11,7 @@ from sarc.config import config
 from sarc.db.users import CredentialsDB, MatchingID
 from sarc.scraping.users import (
     Credentials,
+    IdentityValue,
     MatchID,
     UserMatch,
     UserScraper,
@@ -38,8 +39,6 @@ class SlurmAllocationMembersScraper(UserScraper[SlurmAllocationMembersConfig]):
     """
 
     config_type = SlurmAllocationMembersConfig
-    # Names and emails from the allocation lists only fill in missing values.
-    provides_reference_identity = False
 
     def get_user_data(self, config: SlurmAllocationMembersConfig) -> bytes:
         return json.dumps({"csv": config.csv, "domain": config.domain}).encode("utf-8")
@@ -63,8 +62,10 @@ def parse_csv(csv_file: str, domain: str) -> Iterable[UserMatch]:
         # The CSV gives no dates: the account is considered always valid.
         creds.insert(username)
         yield UserMatch(
-            display_name=d["nom"] or None,
-            email=d["email"].lower() or None,
+            # Names and emails from the allocation lists only fill in missing
+            # values.
+            display_name=IdentityValue(suggested=d["nom"] or None),
+            email=IdentityValue(suggested=d["email"].lower() or None),
             sort_sub=0,
             matching_id=MatchID(name=SCRAPER_NAME, mid=username),
             known_matches=known.get(username, set()),

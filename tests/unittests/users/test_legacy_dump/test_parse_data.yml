@@ -5,8 +5,12 @@
           lower: null
           upper: null
         value: prof2
-  display_name: Prof 2
-  email: prof2@mila.quebec
+  display_name:
+    authoritative: Prof 2
+    suggested: null
+  email:
+    authoritative: prof2@mila.quebec
+    suggested: null
   known_matches:
   - mid: prof2@mila.quebec
     name: mila_ldap
@@ -26,8 +30,12 @@
           lower: '2025-09-04T04:02:51.144000Z'
           upper: null
         value: smithj
-  display_name: John Smith
-  email: john.smith@mila.quebec
+  display_name:
+    authoritative: John Smith
+    suggested: null
+  email:
+    authoritative: john.smith@mila.quebec
+    suggested: null
   known_matches:
   - mid: john.smith@mila.quebec
     name: mila_ldap
@@ -47,8 +55,12 @@
           lower: '2025-09-02T15:47:34.684000Z'
           upper: '2025-09-04T04:02:51.144000Z'
         value: jdoe99
-  display_name: Jane Doe
-  email: jane.doe@mila.quebec
+  display_name:
+    authoritative: Jane Doe
+    suggested: null
+  email:
+    authoritative: jane.doe@mila.quebec
+    suggested: null
   known_matches:
   - mid: abd-123
     name: drac_member
@@ -76,8 +88,12 @@
           lower: '2025-09-04T04:02:51.144000Z'
           upper: null
         value: jane.doe
-  display_name: Jane Doe
-  email: jane.doe@mila.quebec
+  display_name:
+    authoritative: Jane Doe
+    suggested: null
+  email:
+    authoritative: jane.doe@mila.quebec
+    suggested: null
   known_matches:
   - mid: abc-123
     name: drac_member
@@ -105,8 +121,12 @@
           lower: '2025-01-01T05:00:00Z'
           upper: '2026-01-01T04:59:59.999999Z'
         value: edgecase
-  display_name: Edge Case User
-  email: edge.case@mila.quebec
+  display_name:
+    authoritative: Edge Case User
+    suggested: null
+  email:
+    authoritative: edge.case@mila.quebec
+    suggested: null
   known_matches:
   - mid: edge-999
     name: drac_member
@@ -122,8 +142,12 @@
   supervisors:
     values: []
 - associated_accounts: {}
-  display_name: No Timestamps User
-  email: no.timestamps@mila.quebec
+  display_name:
+    authoritative: No Timestamps User
+    suggested: null
+  email:
+    authoritative: no.timestamps@mila.quebec
+    suggested: null
   known_matches:
   - mid: no.timestamps@mila.quebec
     name: mila_ldap
@@ -149,8 +173,12 @@
           lower: '2025-06-15T18:30:00.123456Z'
           upper: '2025-06-15T18:30:01.123456Z'
         value: samestartend
-  display_name: Same Start End User
-  email: same.start.end@mila.quebec
+  display_name:
+    authoritative: Same Start End User
+    suggested: null
+  email:
+    authoritative: same.start.end@mila.quebec
+    suggested: null
   known_matches:
   - mid: same-777
     name: drac_member
@@ -172,8 +200,12 @@
           lower: null
           upper: null
         value: minimal
-  display_name: Minimal User
-  email: minimal@mila.quebec
+  display_name:
+    authoritative: Minimal User
+    suggested: null
+  email:
+    authoritative: minimal@mila.quebec
+    suggested: null
   known_matches:
   - mid: minimal@mila.quebec
     name: mila_ldap
@@ -193,8 +225,12 @@
           lower: null
           upper: null
         value: professor
-  display_name: Professor User
-  email: professor@mila.quebec
+  display_name:
+    authoritative: Professor User
+    suggested: null
+  email:
+    authoritative: professor@mila.quebec
+    suggested: null
   known_matches:
   - mid: professor@mila.quebec
     name: mila_ldap
@@ -214,8 +250,12 @@
           lower: null
           upper: null
         value: master
-  display_name: Master Student
-  email: master@mila.quebec
+  display_name:
+    authoritative: Master Student
+    suggested: null
+  email:
+    authoritative: master@mila.quebec
+    suggested: null
   known_matches:
   - mid: master@mila.quebec
     name: mila_ldap
@@ -235,8 +275,12 @@
           lower: null
           upper: null
         value: phd
-  display_name: PhD Student
-  email: phd@mila.quebec
+  display_name:
+    authoritative: PhD Student
+    suggested: null
+  email:
+    authoritative: phd@mila.quebec
+    suggested: null
   known_matches:
   - mid: phd@mila.quebec
     name: mila_ldap
@@ -256,8 +300,12 @@
           lower: null
           upper: null
         value: postdoc
-  display_name: Postdoc User
-  email: postdoc@mila.quebec
+  display_name:
+    authoritative: Postdoc User
+    suggested: null
+  email:
+    authoritative: postdoc@mila.quebec
+    suggested: null
   known_matches:
   - mid: postdoc@mila.quebec
     name: mila_ldap
@@ -277,8 +325,12 @@
           lower: null
           upper: null
         value: intern
-  display_name: Intern User
-  email: intern@mila.quebec
+  display_name:
+    authoritative: Intern User
+    suggested: null
+  email:
+    authoritative: intern@mila.quebec
+    suggested: null
   known_matches:
   - mid: intern@mila.quebec
     name: mila_ldap
@@ -298,8 +350,12 @@
           lower: null
           upper: null
         value: staff
-  display_name: Staff User
-  email: staff@mila.quebec
+  display_name:
+    authoritative: Staff User
+    suggested: null
+  email:
+    authoritative: staff@mila.quebec
+    suggested: null
   known_matches:
   - mid: staff@mila.quebec
     name: mila_ldap
@@ -319,8 +375,12 @@
           lower: null
           upper: null
         value: supervisor
-  display_name: Supervisor User
-  email: supervisor@mila.quebec
+  display_name:
+    authoritative: Supervisor User
+    suggested: null
+  email:
+    authoritative: supervisor@mila.quebec
+    suggested: null
   known_matches:
   - mid: supervisor@mila.quebec
     name: mila_ldap
@@ -340,8 +400,12 @@
           lower: null
           upper: null
         value: student
-  display_name: Student User
-  email: student@mila.quebec
+  display_name:
+    authoritative: Student User
+    suggested: null
+  email:
+    authoritative: student@mila.quebec
+    suggested: null
   known_matches:
   - mid: student@mila.quebec
     name: mila_ldap
@@ -367,8 +431,12 @@
           lower: null
           upper: null
         value: testuser
-  display_name: Test User
-  email: test@mila.quebec
+  display_name:
+    authoritative: Test User
+    suggested: null
+  email:
+    authoritative: test@mila.quebec
+    suggested: null
   known_matches:
   - mid: test-001
     name: drac_member
@@ -396,8 +464,12 @@
           lower: null
           upper: null
         value: testuser
-  display_name: Test User
-  email: test@mila.quebec
+  display_name:
+    authoritative: Test User
+    suggested: null
+  email:
+    authoritative: test@mila.quebec
+    suggested: null
   known_matches:
   - mid: abc-123
     name: drac_member

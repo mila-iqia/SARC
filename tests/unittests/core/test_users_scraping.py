@@ -16,6 +16,7 @@ from sarc.db.users import MatchingID, MemberTypeDB, SupervisorsDB, UserDB
 from sarc.models.user import MemberType
 from sarc.scraping.users import (
     Credentials,
+    IdentityValue,
     MatchID,
     UserMatch,
     UserScraper,
@@ -188,8 +189,8 @@ def test_update_user_match_fill_missing_data():
 
     update_user_match(value=base_user, update=update_user)
 
-    assert base_user.display_name == "John Doe"
-    assert base_user.email == "john@example.com"
+    assert base_user.display_name.authoritative == "John Doe"
+    assert base_user.email.authoritative == "john@example.com"
 
 
 def test_update_user_match_preserve_existing_data():
@@ -209,8 +210,8 @@ def test_update_user_match_preserve_existing_data():
 
     update_user_match(value=base_user, update=update_user)
 
-    assert base_user.display_name == "John Doe"
-    assert base_user.email == "john@example.com"
+    assert base_user.display_name.authoritative == "John Doe"
+    assert base_user.email.authoritative == "john@example.com"
 
 
 def test_update_user_match_merge_known_matches():
@@ -389,8 +390,10 @@ def test_fetch_and_parse_users_user_matching(
     # The merged user should have data from both plugins
     merged_user = users[0]
     # The first plugin should win when there's a conflict
-    assert merged_user.display_name == "John Doe"  # From plugin1 (first plugin wins)
-    assert merged_user.email == "john@example.com"  # From both plugins
+    assert (
+        merged_user.display_name.authoritative == "John Doe"
+    )  # From plugin1 (first plugin wins)
+    assert merged_user.email.authoritative == "john@example.com"  # From both plugins
     assert merged_user.matching_id.name == "plugin1"  # First plugin wins
 
 
@@ -478,12 +481,16 @@ def test_fetch_and_parse_multiple_different_scrapers(
     assert len(test_users) == 2
 
     # Verify MockUserScraper users have the expected data
-    mock_user_emails = {u.email for u in mock_users if u.email}
+    mock_user_emails = {
+        u.email.authoritative for u in mock_users if u.email.authoritative
+    }
     expected_mock_emails = {"john.doe@example.com", "bob.wilson@example.com"}
     assert mock_user_emails == expected_mock_emails
 
     # Verify PluginTest users have the expected domain-based emails
-    test_user_emails = {u.email for u in test_users if u.email}
+    test_user_emails = {
+        u.email.authoritative for u in test_users if u.email.authoritative
+    }
     expected_test_emails = {"john@example.com", "jane@example.com"}
     assert test_user_emails == expected_test_emails
 
@@ -645,8 +652,8 @@ def test_update_user_secondary_source_keeps_reference_identity(read_write_db):
     )
 
     um = UserMatch(
-        display_name="Alice DRAC",
-        email="alice@gmail.com",
+        display_name=IdentityValue(suggested="Alice DRAC"),
+        email=IdentityValue(suggested="alice@gmail.com"),
         sort_sub=0,
         matching_id=drac_id,
     )
@@ -664,8 +671,8 @@ def test_update_user_secondary_source_fills_missing_identity(read_write_db):
     user = _user_with_ids(read_write_db, "", "", alloc_id)
 
     um = UserMatch(
-        display_name="Bob Allocation",
-        email="bob@example.com",
+        display_name=IdentityValue(suggested="Bob Allocation"),
+        email=IdentityValue(suggested="bob@example.com"),
         sort_sub=0,
         matching_id=alloc_id,
     )
@@ -694,3 +701,62 @@ def test_update_user_reference_source_overwrites_identity(read_write_db):
 
     assert user.display_name == "Carol New"
     assert user.email == "carol@mila.quebec"
+
+
+def test_update_user_match_merges_identity_kinds_independently():
+    """A reference value meeting a suggested one survives the merge, side by side.
+
+    The matching_id that wins a merge follows the plugin order in the config,
+    not authority: with DRAC listed first, a DRAC-headed UserMatch is the
+    merge target of the LDAP one. Both identity kinds must then be kept, so
+    the database can still be updated from the authoritative value.
+    """
+    drac_user = UserMatch(
+        display_name=IdentityValue(suggested="Alice DRAC"),
+        email=IdentityValue(suggested="alice@gmail.com"),
+        sort_sub=0,
+        matching_id=MatchID(name="drac_member", mid="abc-123"),
+    )
+    ldap_user = UserMatch(
+        display_name="Alice Reference",
+        email="alice@mila.quebec",
+        sort_sub=0,
+        matching_id=MatchID(name="mila_ldap", mid="alice@mila.quebec"),
+    )
+
+    update_user_match(value=drac_user, update=ldap_user)
+
+    assert drac_user.display_name == IdentityValue(
+        authoritative="Alice Reference", suggested="Alice DRAC"
+    )
+    assert drac_user.email == IdentityValue(
+        authoritative="alice@mila.quebec", suggested="alice@gmail.com"
+    )
+
+
+def test_update_user_authoritative_wins_whatever_the_matching_id(read_write_db):
+    """The DB takes the authoritative value even when matching_id is DRAC's.
+
+    A DRAC-first config yields DRAC-headed merged UserMatches that carry the
+    reference name/email in their authoritative subfields; authority travels
+    with the values, not with the matching_id.
+    """
+    drac_id = MatchID(name="drac_member", mid="abc-123")
+    user = _user_with_ids(read_write_db, "", "", drac_id)
+
+    um = UserMatch(
+        display_name=IdentityValue(
+            authoritative="Alice Reference", suggested="Alice DRAC"
+        ),
+        email=IdentityValue(
+            authoritative="alice@mila.quebec", suggested="alice@gmail.com"
+        ),
+        sort_sub=0,
+        matching_id=drac_id,
+    )
+    update_user(read_write_db, um)
+    read_write_db.flush()
+    read_write_db.refresh(user)
+
+    assert user.display_name == "Alice Reference"
+    assert user.email == "alice@mila.quebec"

@@ -11,6 +11,7 @@ from sarc.config import config
 from sarc.db.users import CredentialsDB
 from sarc.scraping.users import (
     Credentials,
+    IdentityValue,
     MatchID,
     UserMatch,
     UserScraper,
@@ -30,8 +31,6 @@ class DRACMemberConfig:
 
 class DRACMemberScraper(UserScraper[DRACMemberConfig]):
     config_type = DRACMemberConfig
-    # DRAC names and emails (often personal) only fill in missing values.
-    provides_reference_identity = False
 
     def get_user_data(self, config: DRACMemberConfig) -> bytes:
         return json.dumps(
@@ -96,8 +95,9 @@ def parse_csv_line(d: dict, sess: Session, csv_date: date | None):
         )
     if creds.values != []:
         yield UserMatch(
-            display_name=d["name"],
-            email=d["email"],
+            # DRAC names and emails (often personal) only fill in missing values.
+            display_name=IdentityValue(suggested=d["name"]),
+            email=IdentityValue(suggested=d["email"]),
             sort_sub=0,
             matching_id=MatchID(name="drac_member", mid=d["ccri"][:-3]),
             # Same id as the slurm_allocation_members plugin, to match its users

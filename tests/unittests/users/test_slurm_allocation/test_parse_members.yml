@@ -5,8 +5,12 @@
           lower: null
           upper: null
         value: doej001
-  display_name: Jane Doe
-  email: jdoe@example.com
+  display_name:
+    authoritative: null
+    suggested: Jane Doe
+  email:
+    authoritative: null
+    suggested: jdoe@example.com
   known_matches:
   - mid: doej@mila.quebec
     name: mila_ldap
@@ -28,8 +32,12 @@
           lower: null
           upper: null
         value: petitbonhomme
-  display_name: Petit Bonhomme
-  email: null
+  display_name:
+    authoritative: null
+    suggested: Petit Bonhomme
+  email:
+    authoritative: null
+    suggested: null
   known_matches:
   - mid: aaa-001
     name: drac_member
@@ -51,8 +59,12 @@
           lower: null
           upper: null
         value: newuser
-  display_name: New User
-  email: null
+  display_name:
+    authoritative: null
+    suggested: New User
+  email:
+    authoritative: null
+    suggested: null
   known_matches: []
   matching_id:
     mid: newuser
