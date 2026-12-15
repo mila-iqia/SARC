@@ -1,9 +1,9 @@
 --- base job
 +++ patched job
-@@ -19,9 +19,9 @@
-     "priority": 46003,
+@@ -20,9 +20,9 @@
      "qos": "normal",
      "reservation": null,
+     "comment": null,
 -    "CLEAR_SCHEDULING": false,
 -    "STARTED_ON_SUBMIT": false,
 -    "STARTED_ON_SCHEDULE": true,

@@ -64,6 +64,16 @@ parameters = {
         }
     },
     "no_end_time": {"time": {"end": None}},
+    "comment": {
+        "comment": {"administrator": "by admin", "job": "qc run", "system": "by slurm"}
+    },
+    "time_eligible": {
+        "time": {
+            "eligible": int(
+                (datetime(2023, 2, 14, tzinfo=MTL).astimezone(UTC).timestamp()) + 600
+            )
+        }
+    },
     "nodes": {"nodes": "node1,node[3-5]"},
     "flags": {"flags": ["CLEAR_SCHEDULING", "STARTED_ON_SUBMIT"]},
     "tres": {
@@ -565,11 +575,13 @@ def test_save_fast_job(get_jobs, test_config, remote, file_regression, cli_main)
                     "time_start": 1676368800,
                     "time_submit": 1676332800,
                     "time_timelimit": 720,
+                    "time_eligible": 1676332800,
                     "nodes": "None assigned",
                     "partition": "largemem",
                     "constraints": "",
                     "priority": 46003,
                     "qos": "normal",
+                    "comment": "bench rerun",
                     "work_dir": "/home/drac/b/bramin/scratch",
                     "submit_line": "",
                     "requested_cpu": 8,

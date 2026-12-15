@@ -1,0 +1,11 @@
+--- base job
++++ patched job
+@@ -19,7 +19,7 @@
+     "priority": 46003,
+     "qos": "normal",
+     "reservation": null,
+-    "comment": null,
++    "comment": "qc run",
+     "CLEAR_SCHEDULING": false,
+     "STARTED_ON_SUBMIT": false,
+     "STARTED_ON_SCHEDULE": true,

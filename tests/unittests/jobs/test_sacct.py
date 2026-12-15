@@ -594,12 +594,14 @@ def test_convert_fast_none_values():
         "time_start": None,
         "time_submit": 1747064484,
         "time_timelimit": None,
+        "time_eligible": None,
         "nodes": "None assigned",
         "partition": "partition123",
         "constraints": None,
         "priority": None,
         "qos": "normal",
         "resv_name": None,
+        "comment": None,
         "work_dir": "/home/toto/my_job_name",
         "submit_line": "salloc",
         "flags": [],
@@ -619,6 +621,8 @@ def test_convert_fast_none_values():
     assert job["constraints"] is None
     assert job["priority"] is None
     assert job["reservation"] is None
+    assert job["comment"] is None
+    assert job["time_eligible"] is None
     assert job["nodes"] == []
 
 
@@ -640,12 +644,14 @@ def _fast_entry(**overrides) -> dict:
         "time_start": 1747064484,
         "time_submit": 1747064484,
         "time_timelimit": 4320,
+        "time_eligible": 1747064484,
         "nodes": "None assigned",
         "partition": "partition123",
         "constraints": None,
         "priority": 1,
         "qos": "normal",
         "resv_name": None,
+        "comment": None,
         "work_dir": "/home/toto/my_job_name",
         "submit_line": "sbatch test_job.sh",
         "flags": [],
@@ -760,6 +766,70 @@ def test_convert_json_job_time_limit_pre23(minutes, expected):
         _json_job_entry(minutes, envelope=False), "test", {"major": "22", "minor": "05"}
     )
     assert job["time_limit"] == expected
+
+
+_ABSENT = object()
+
+
+@pytest.mark.parametrize(
+    "comment,expected",
+    [
+        pytest.param(
+            {"administrator": "by admin", "job": "qc run", "system": "by slurm"},
+            "qc run",
+            id="keeps_only_the_job_comment",
+        ),
+        pytest.param({"administrator": "", "job": "", "system": ""}, None, id="empty"),
+        # v21.08 and v22.05 report an unset comment as null.
+        pytest.param(
+            {"administrator": None, "job": None, "system": None}, None, id="null"
+        ),
+        # A payload scraped before the field was read (a re-parse of old cache).
+        pytest.param(_ABSENT, None, id="absent"),
+    ],
+)
+def test_convert_json_job_comment(comment, expected):
+    entry = _json_job_entry(4320, envelope=True)
+    if comment is not _ABSENT:
+        entry["comment"] = comment
+    job = _convert_json_job(entry, "test", {"major": "24", "minor": "11"})
+    assert job["comment"] == expected
+
+
+def test_convert_json_job_time_eligible():
+    job = _convert_json_job(
+        _json_job_entry(4320, envelope=True), "test", {"major": "24", "minor": "11"}
+    )
+    assert job["time_eligible"] == datetime(2025, 5, 12, 15, 41, 24, tzinfo=UTC)
+
+    entry = _json_job_entry(4320, envelope=True)
+    entry["time"]["eligible"] = 0  # unset
+    job = _convert_json_job(entry, "test", {"major": "24", "minor": "11"})
+    assert job["time_eligible"] is None
+
+
+def test_convert_fast_comment_and_time_eligible():
+    scraped_start = datetime(2025, 5, 12, tzinfo=UTC)
+    scraped_end = datetime(2025, 7, 7, tzinfo=UTC)
+
+    job = _convert_json_fast(
+        _fast_entry(comment="qc run", time_eligible=1747064484),
+        "test",
+        scraped_start,
+        scraped_end,
+    )
+    assert job["comment"] == "qc run"
+    assert job["time_eligible"] == datetime(2025, 5, 12, 15, 41, 24, tzinfo=UTC)
+
+    # An unset comment is "" and an unset eligible time one of the NO_VAL
+    # sentinels; both store as NULL, like a payload predating the fields.
+    absent = _fast_entry()
+    absent.pop("comment")
+    absent.pop("time_eligible")
+    for entry in (_fast_entry(comment="", time_eligible=0), absent):
+        job = _convert_json_fast(entry, "test", scraped_start, scraped_end)
+        assert job["comment"] is None
+        assert job["time_eligible"] is None
 
 
 def test_convert_fast_cluster_mismatch_warning(caplog):
