@@ -405,13 +405,13 @@ the environment, one run per stream at a time.
 
 **The streams, in dependency order:**
 
-| Order | Stream      | Commands                                                                              | Cadence that works                     |
-| ----- | ----------- | ------------------------------------------------------------------------------------- | -------------------------------------- |
-| 1     | users       | `sarc fetch users`, `sarc parse users`                                                | daily, or hourly if people appear fast |
-| 2     | slurmconfig | `sarc fetch slurmconfig -c <all>`, `sarc parse slurmconfig`                           | daily; hardware moves slowly           |
-| 3     | jobs        | `sarc fetch jobs -c <all> -a 60 --max-intervals N`, `sarc parse jobs`                 | hourly (the `-a 60` intervals)         |
-| 4     | prometheus  | `sarc fetch prometheus -c <all> --max_jobs N --after <date>`, `sarc parse prometheus` | often, in capped batches               |
-| 5     | diskusage (optional) | `sarc fetch diskusage -c <all>`, `sarc parse diskusage --from <date>`             | daily if configured; parse is manual   |
+| Order | Stream               | Commands                                                                              | Cadence that works                     |
+| ----- | -------------------- | ------------------------------------------------------------------------------------- | -------------------------------------- |
+| 1     | users                | `sarc fetch users`, `sarc parse users`                                                | daily, or hourly if people appear fast |
+| 2     | slurmconfig          | `sarc fetch slurmconfig -c <all>`, `sarc parse slurmconfig`                           | daily; hardware moves slowly           |
+| 3     | jobs                 | `sarc fetch jobs -c <all> -a 60 --max_intervals N`, `sarc parse jobs`                 | hourly (the `-a 60` intervals)         |
+| 4     | prometheus           | `sarc fetch prometheus -c <all> --max_jobs N --after <date>`, `sarc parse prometheus` | often, in capped batches               |
+| 5     | diskusage (optional) | `sarc fetch diskusage -c <all>`, `sarc parse diskusage --from <date>`                 | daily if configured; parse is manual   |
 
 **Let the interval machinery catch up for you.** `fetch jobs` resumes from the
 database timestamp (from `start_date` the first time) and walks forward oldest

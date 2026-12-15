@@ -228,7 +228,7 @@ A store that has not been refreshed recently reads as "no underusers" for the mi
 ```
 window_end  kind         sent   ack   rate
 2026-11-30  underusage     42    31    74%
-2026-11-30  usage         180    96    53%
+2026-11-30  usage         180     0     0%
 ```
 
 `--kind underusage|usage` restricts it to one notification kind (anything else is an error) and `--cycles N` limits the number of rows, most recent first (default 12). It counts `notification_messages` against `notification_feedback`, so a redirected (`--send-to`) delivery is not in the denominator.
