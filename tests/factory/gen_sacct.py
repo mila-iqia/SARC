@@ -138,6 +138,7 @@ class _Job:
     job_name: str
     constraints: str
     reservation: str  # "" when the job is not in a reservation
+    comment: str  # the job's own comment; "" when there is none
     work_dir: str
     # resources (fixed at creation)
     n_cpu: int
@@ -380,7 +381,7 @@ def _to_raw(j: _Job) -> RawSlurmJob:
         ),
         block="",
         cluster=j.cluster_name,
-        comment=RawComment(administrator="", job="", system=""),
+        comment=RawComment(administrator="", job=j.comment, system=""),
         constraints=j.constraints,
         container="",
         derived_exit_code=_exit_code(j.state),
@@ -594,6 +595,10 @@ def generate_sacct(self: DataFactory, data: Data) -> None:
                     constraints="x86_64" if domain == "mila" else "",
                     reservation=rng.choices(
                         ["", "troubleshooting-slurm"], weights=[90, 10]
+                    )[0],
+                    comment=rng.choices(
+                        ["", "qc: rerun after node failure", "drac: maintenance test"],
+                        weights=[92, 5, 3],
                     )[0],
                     work_dir=f"/home/{domain}/{username[0]}/{username}/scratch",
                     n_cpu=n_cpu,

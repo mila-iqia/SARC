@@ -15,6 +15,7 @@ Found 4 job(s):
     "array_job_id": 1,
     "cluster_id": 7,
     "cluster_user": "bramin",
+    "comment": null,
     "constraints": "",
     "elapsed_time": 3600.0,
     "end_time": "2023-02-15T07:00:00Z",
@@ -43,6 +44,7 @@ Found 4 job(s):
     "submit_line": "",
     "submit_time": "2023-02-15T05:00:00Z",
     "task_id": 0,
+    "time_eligible": "2023-02-15T05:00:00Z",
     "time_limit": 43200,
     "work_dir": "/home/drac/b/bramin/scratch"
 }
@@ -62,6 +64,7 @@ Found 4 job(s):
     "array_job_id": 1,
     "cluster_id": 7,
     "cluster_user": "bramin",
+    "comment": null,
     "constraints": "",
     "elapsed_time": 3600.0,
     "end_time": "2023-02-16T07:00:00Z",
@@ -90,6 +93,7 @@ Found 4 job(s):
     "submit_line": "",
     "submit_time": "2023-02-16T05:00:00Z",
     "task_id": 0,
+    "time_eligible": "2023-02-16T05:00:00Z",
     "time_limit": 43200,
     "work_dir": "/home/drac/b/bramin/scratch"
 }
@@ -109,6 +113,7 @@ Found 4 job(s):
     "array_job_id": 1,
     "cluster_id": 6,
     "cluster_user": "bramin",
+    "comment": null,
     "constraints": "",
     "elapsed_time": 3600.0,
     "end_time": "2023-02-15T07:00:00Z",
@@ -137,6 +142,7 @@ Found 4 job(s):
     "submit_line": "",
     "submit_time": "2023-02-15T05:00:00Z",
     "task_id": 0,
+    "time_eligible": "2023-02-15T05:00:00Z",
     "time_limit": 43200,
     "work_dir": "/home/drac/b/bramin/scratch"
 }
@@ -156,6 +162,7 @@ Found 4 job(s):
     "array_job_id": 1,
     "cluster_id": 6,
     "cluster_user": "bramin",
+    "comment": null,
     "constraints": "",
     "elapsed_time": 3600.0,
     "end_time": "2023-02-16T07:00:00Z",
@@ -184,6 +191,7 @@ Found 4 job(s):
     "submit_line": "",
     "submit_time": "2023-02-16T05:00:00Z",
     "task_id": 0,
+    "time_eligible": "2023-02-16T05:00:00Z",
     "time_limit": 43200,
     "work_dir": "/home/drac/b/bramin/scratch"
 }

@@ -2233,6 +2233,29 @@
       ],
       "title": "Reservation"
      },
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     },
+     "time_eligible": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time Eligible"
+     },
      "gpu_type_rgu": {
       "anyOf": [
        {
@@ -2708,6 +2731,17 @@
       ],
       "title": "Reservation"
      },
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     },
      "CLEAR_SCHEDULING": {
       "type": "boolean",
       "title": "Clear Scheduling",
@@ -2743,6 +2777,18 @@
        }
       ],
       "title": "Time Limit"
+     },
+     "time_eligible": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time Eligible"
      },
      "submit_time": {
       "type": "string",

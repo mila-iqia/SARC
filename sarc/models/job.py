@@ -94,6 +94,7 @@ class SlurmJob(BaseModel):
     priority: int | None = None
     qos: str | None = None
     reservation: str | None = None
+    comment: str | None = None
 
     # Flags
     CLEAR_SCHEDULING: bool = False
@@ -104,6 +105,7 @@ class SlurmJob(BaseModel):
 
     # temporal fields
     time_limit: int | None = None
+    time_eligible: datetime | None = None
     submit_time: datetime
     start_time: datetime | None = None
     end_time: datetime | None = None
@@ -139,6 +141,7 @@ class SlurmJob(BaseModel):
         "submit_time",
         "start_time",
         "end_time",
+        "time_eligible",
         "latest_scraped_start",
         "latest_scraped_end",
     )
