@@ -249,6 +249,7 @@ def _convert_json_job(
 
     submit_time = parse_in_timezone(entry["time"]["submission"])
     assert submit_time is not None
+    eligible_time = parse_in_timezone(entry["time"].get("eligible"))
     start_time = parse_in_timezone(entry["time"]["start"])
     end_time = parse_in_timezone(entry["time"]["end"])
     elapsed_time: int = entry["time"]["elapsed"]
@@ -327,6 +328,7 @@ def _convert_json_job(
             )
         )
         and tlimit * 60,
+        time_eligible=eligible_time,
         submit_time=submit_time,
         start_time=start_time,
         end_time=end_time,
@@ -337,6 +339,8 @@ def _convert_json_job(
         priority=(entry["priority"] if v_before_23 else entry["priority"]["number"]),
         qos=entry["qos"],
         reservation=entry.get("reservation", {}).get("name") or None,
+        # sacct nests the three comments; only the job's own (--comment) is ours.
+        comment=(entry.get("comment") or {}).get("job") or None,
         work_dir=entry["working_directory"],
         submit_line=entry.get("submit_line", ""),
         **resources,
@@ -409,6 +413,7 @@ def _convert_json_fast(
         signal=entry["exitcode_signal"],
         time_limit=(tlimit := get_val32_sentinels(entry["time_timelimit"]))
         and tlimit * 60,
+        time_eligible=parse_in_timezone(entry.get("time_eligible")),
         submit_time=parse_in_timezone(entry["time_submit"]),
         start_time=parse_in_timezone(entry["time_start"]),
         end_time=end_time,
@@ -423,6 +428,9 @@ def _convert_json_fast(
         priority=entry["priority"],
         qos=entry["qos"],
         reservation=entry.get("resv_name") or None,
+        # fastsacct reports only the job's own comment (--comment), unlike
+        # sacct's nested {administrator, job, system} object.
+        comment=entry.get("comment") or None,
         work_dir=entry["work_dir"],
         submit_line=entry["submit_line"],
         **resources,

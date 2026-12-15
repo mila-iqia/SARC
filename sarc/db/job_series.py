@@ -493,12 +493,14 @@ class JobSeriesTable(SQLModel, table=True):
     priority: int | None = None
     qos: str | None = None
     reservation: str | None = None
+    comment: str | None = None
     CLEAR_SCHEDULING: bool = False
     STARTED_ON_SUBMIT: bool = False
     STARTED_ON_SCHEDULE: bool = False
     STARTED_ON_BACKFILL: bool = False
     JOB_ALTERED: bool = False
     time_limit: int | None = None
+    time_eligible: datetime_utc | None = datetime_utc_field(default=None)
     submit_time: datetime_utc = datetime_utc_field()
     start_time: datetime_utc | None = datetime_utc_field(default=None)
     end_time: datetime_utc | None = datetime_utc_field(default=None)
@@ -661,6 +663,9 @@ class JobSeriesDB(SQLModel, table=True):
     """Quality-of-Service (QoS) name."""
     reservation: str | None
     """Name of the reservation (advanced reservation) the job ran within, if any."""
+    comment: str | None
+    """Comment set on the job itself (``sbatch --comment``); not the
+    administrator's or the system's comment."""
 
     # Flags
     # Slurm's own job flags (booleans, default False). Names come straight from
@@ -680,6 +685,10 @@ class JobSeriesDB(SQLModel, table=True):
     time_limit: int | None
     """Wall-clock time limit in SECONDS (sacct reports minutes; multiplied by 60
     on ingest). None if unset."""
+    time_eligible: datetime_utc | None = datetime_utc_field(default=None)
+    """When the job became eligible to run (Slurm's TimeEligible): the submit
+    time unless something held it back, so the queue time users wait through
+    is `start_time - time_eligible`. None if unset."""
     # datetime_utc_field, matching SlurmJobDB: a bare `datetime` maps to
     # DateTime(timezone=False), so tz-aware bounds went out naive and Postgres
     # read them back in the session TimeZone. Python-mapping only.
