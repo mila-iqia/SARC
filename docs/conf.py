@@ -23,6 +23,11 @@ myst_fence_as_directive = ["mermaid"]
 # plain quote with the marker left in the text unless this is enabled.
 myst_enable_extensions = ["alert"]
 
+# The pages link to each other's headings (`config.md#encryption`); without
+# this, myst does not register the headings as targets and every such link is
+# an unresolved cross-reference.
+myst_heading_anchors = 3
+
 # The ER diagram in dev_overview/db_tables.md asks for the elk layout engine;
 # without this mermaid falls back to dagre without a word.
 mermaid_include_elk = True

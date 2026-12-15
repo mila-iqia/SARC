@@ -6,7 +6,8 @@ Welcome to SARC's documentation!
    :caption: Contents:
 
    README
-   api
-   dev_overview/README
    admin_docs/README
+   api
+   rgu
+   dev_overview/README
    scripts/README

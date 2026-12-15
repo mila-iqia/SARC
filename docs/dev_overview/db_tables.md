@@ -13,6 +13,24 @@ The diagram is generated from the SQLModel metadata by
 hangs off — except `parsedates`, `healthcheckstatedb` and the two
 `job_series_day` tables, which stand alone.
 
+## Migrations
+
+A schema change ships as a revision in `alembic/versions/`: edit the SQLModel
+class in `sarc/db/`, then generate with
+`SARC_CONFIG=<config> uv run alembic revision --autogenerate -m "…"`. Autogenerate
+diffs the SQLModel metadata against the _live_ database, so run it against one
+at the previous head — a stale database leaks its drift into the diff — and
+treat the file it writes as a draft to edit by hand: read every operation, fill
+in the docstring, make `downgrade()` undo `upgrade()` exactly. Hand-editing is
+the norm, not the exception — `alembic/env.py` excludes the `job_series` table
+from the comparison, so its columns never appear in the output, and the
+alembic_utils replaceable entities registered there (the functions, triggers,
+and the `job_series_view` wrapper) autogenerate one-directional diffs whose
+`downgrade()` must be written by hand, freezing the pre- and post-change
+definitions inside the revision — `ff2a5e9c29b7` is the model. Ruff reformats
+new revisions automatically; finish with `alembic upgrade head` against a test
+database and regenerate the diagram.
+
 ## Jobs
 
 `slurm_jobs` is one row per job, as scraped from `sacct`. `jobstatisticdb` is
