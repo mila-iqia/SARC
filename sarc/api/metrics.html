@@ -548,10 +548,10 @@
   </dialog>
 
   <script>
-    // Minimum expected usage: sent to /rgu_usage as `min_usage` (threshold of
-    // the per-job wasted-RGU shortfall, computed server-side) and shown in the
+    // Minimum expected usage, the server's MIN_USAGE: the threshold of the
+    // per-job wasted-RGU shortfall (computed server-side), shown in the
     // Critical Waste / Acceptable Idle bar labels.
-    const MIN_USAGE_EXPECTED_PERCENT = 15;
+    const MIN_USAGE_EXPECTED_PERCENT = {{ min_usage_percent }};
 
     // Below this, usage is critically low: the job table shades those rows a
     // stronger red (vs light red between here and MIN_USAGE_EXPECTED_PERCENT).
@@ -746,7 +746,7 @@
       gpu_utilization_fp16: 'GPU util. FP16',
       gpu_utilization_fp32: 'GPU util. FP32',
       gpu_utilization_fp64: 'GPU util. FP64',
-      gpu_memory:           'GPU memory',
+      gpu_memory:           'GPU memory activity',
       system_memory:        'System memory',
     };
 
@@ -783,12 +783,20 @@
     // Thick enough to read over the bars, in both views.
     const TREND_LINE = { width: 3 };
 
-    // Right-hand axis shared by both RGU-usage views. The range is pinned to
-    // [0, 1]: autoscaled, an 8 % mean would fill the frame and read as a good score.
-    const TREND_YAXIS = {
-      overlaying: 'y', side: 'right', range: [0, 1], tickformat: '.0%',
-      showgrid: false, fixedrange: true,
-    };
+    // Right-hand axis shared by both RGU-usage views. Its top is twice the
+    // plotted max, rounded up to the next 5 %, floored at 5 % and capped at
+    // 100 %; with nothing plotted, the range stays 0–100 %. Plotly only takes
+    // a fixed range, so the top is computed here. A range [0, 0] would make
+    // Plotly substitute [-1, 1], hence the floor.
+    function trendYAxis(ys) {
+      const max = Math.max(...ys.filter(v => v != null));
+      const top = Number.isFinite(max)
+        ? Math.max(0.05, Math.min(1, Math.ceil(max * 40) / 20)) : 1;
+      return {
+        overlaying: 'y', side: 'right', range: [0, top], tickformat: '.0%',
+        showgrid: false, fixedrange: true,
+      };
+    }
     // Names the right axis above its top tick. An annotation, not yaxis2.title:
     // Plotly only centres axis titles sideways, which would cost ~20px of width
     // (and the same on rgu_by_cluster, to keep both plot areas aligned).
@@ -1721,7 +1729,7 @@
           barmode: 'stack', bargap: 0.7,
           xaxis: { type: 'category' },
           yaxis: { title: { text: 'Total ' + unit.label } },
-          yaxis2: TREND_YAXIS,
+          yaxis2: trendYAxis(trendLevels.map(t => t.y[0])),
           shapes: trendRules,
           annotations: [TREND_YAXIS_TITLE],
           ...rguLegends(),
@@ -1772,7 +1780,7 @@
         barmode: 'stack',
         xaxis: { title: { text: 'Period start' }, type: 'category', tickangle: -45 },
         yaxis: { title: { text: 'Total ' + unit.label } },
-        yaxis2: TREND_YAXIS,
+        yaxis2: trendYAxis(trendLines.flatMap(t => t.y)),
         annotations: [TREND_YAXIS_TITLE],
         ...rguLegends(),
         margin: { l: 60, r: 60, t: 78, b: 100 },
@@ -2508,7 +2516,7 @@
         { key: 'gpu_sm_occupancy_mean', label: 'SM occ',    fmt: v => v != null ? (v < 0 ? 'NaN' : usagePct(v).toFixed(1)+'%') : '—' },
         { key: 'gpu_sm_active_mean',    label: 'SM active', fmt: v => v != null ? (v < 0 ? 'NaN' : usagePct(v).toFixed(1)+'%') : '—' },
         { key: 'gpu_utilization_mean',  label: 'GPU util',  fmt: v => v != null ? (v < 0 ? 'NaN' : usagePct(v).toFixed(1)+'%') : '—' },
-        { key: 'gpu_memory_max',        label: 'Mem max',   fmt: v => v != null ? (v*100).toFixed(1)+'%' : '—', title: 'Max memory usage' },
+        { key: 'gpu_memory_max',        label: 'Mem max',   fmt: v => v != null ? (v*100).toFixed(1)+'%' : '—', title: 'Max GPU memory activity: share of time the GPU memory was being read or written, not how full it was' },
         { key: 'gpu_type',              label: 'GPU type' },
         {% if is_admin %}
         { key: 'gpu_type_rgu',          label: 'GPU type RGU', adminOnly: true,
@@ -2540,13 +2548,12 @@
       const capText = document.createElement('span');
       capText.className = 'jt-caption-text';
       // "GPU jobs": only jobs with an allocated GPU and a known RGU are listed,
-      // so this total is lower than the all-jobs counts in the per-period plot.
+      // the population of every plot.
       const from = offset + 1, to = offset + jobList.length;
       capText.textContent =
         `GPU jobs ${from.toLocaleString('en-US')}–${to.toLocaleString('en-US')} `
         + `of ${total.toLocaleString('en-US')}`;
-      capText.title = 'Only GPU jobs (allocated GPU with a known RGU) are listed; '
-        + 'CPU-only jobs are counted in the per-period bar plot but not here. '
+      capText.title = 'Only GPU jobs (allocated GPU with a known RGU) are listed, as in every plot. '
         + `Red rows: mean ${metricPretty} below the ${MIN_USAGE_EXPECTED_PERCENT} % `
         + `expected minimum (stronger red: below ${CRITICAL_USAGE_PERCENT} %).`;
       caption.appendChild(capText);
@@ -3200,11 +3207,11 @@
         case 'heatmap':   return '/dash/metrics/job_times_vs_limit?' + new URLSearchParams({ ...base, ...focusParams });
         // whole=true asks for the range as one bucket, which is what the
         // whole-range view draws; the server then ignores `period`.
-        case 'rgu_usage': return '/dash/metrics/rgu_usage?' + new URLSearchParams({ ...base, period: p.period, min_usage: MIN_USAGE_EXPECTED_PERCENT / 100, ...(rguUsageView === 'whole_range' ? { whole: 'true' } : {}) });
+        case 'rgu_usage': return '/dash/metrics/rgu_usage?' + new URLSearchParams({ ...base, period: p.period, ...(rguUsageView === 'whole_range' ? { whole: 'true' } : {}) });
         case 'density':   return '/dash/metrics/metric_distribution?' + new URLSearchParams({ ...base, ...focusParams });
         case 'jobs':      return jobsURL(p, JOBTABLE_DEFAULTS);
         {% if is_admin %}
-        case 'user_rgu':  return '/dash/metrics/rgu_by_user?' + new URLSearchParams(withAsUser({ start: p.start, end: p.end, min_usage: MIN_USAGE_EXPECTED_PERCENT / 100, ...focusParams }));
+        case 'user_rgu':  return '/dash/metrics/rgu_by_user?' + new URLSearchParams(withAsUser({ start: p.start, end: p.end, ...focusParams }));
         case 'rgu_by_cluster': return '/dash/metrics/rgu_by_cluster?' + new URLSearchParams(withAsUser({ start: p.start, end: p.end, period: p.period, ...(p.user_email ? { user_email: p.user_email } : {}) }));
         // No user_email, no as_user: a target share budgets the jobs of all users.
         case 'target_shares': return '/dash/metrics/target_shares?' + new URLSearchParams({ start: p.start, end: p.end, period: p.period });

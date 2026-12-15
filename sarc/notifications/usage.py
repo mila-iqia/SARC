@@ -8,10 +8,9 @@ from typing import TypeVar
 
 from sqlmodel import col, func, select
 
-from sarc.api.metrics import _is_real
 from sarc.config import config
 from sarc.db.cluster import SlurmClusterDB
-from sarc.db.job_series import JobSeriesDB
+from sarc.db.job_series import JobSeriesDB, is_real
 from sarc.db.user_periods import UserPeriods
 from sarc.db.users import UserDB
 
@@ -238,7 +237,7 @@ def _with_rgu_window(stmt, start, end, *, clusters=None):
         col(JobSeriesDB.end_time) < end,
         col(JobSeriesDB.allocated_gpu_type).is_not(None),
         col(JobSeriesDB.allocated_rgu_drac).is_not(None),
-        _is_real(col(JobSeriesDB.allocated_gpu_waste)),
+        is_real(col(JobSeriesDB.allocated_gpu_waste)),
     )
     if clusters:
         stmt = stmt.where(col(JobSeriesDB.cluster_name).in_(clusters))

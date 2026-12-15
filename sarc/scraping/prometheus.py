@@ -39,7 +39,7 @@ def fetch_prometheus(
         return
     cluster_id = SlurmClusterDB.id_by_name(sess, cluster.name)
     if cluster_id is None:
-        logger.error("Unknown cluster %, skipping cluster", cluster.name)
+        logger.error("Unknown cluster %s, skipping cluster", cluster.name)
         return
     has_statistics = (
         select(JobStatisticDB.job_id)
@@ -208,7 +208,7 @@ def _parse_prometheus_batch(
             )
             .options(joinedload(SlurmJobDB.statistics))  # ty:ignore[invalid-argument-type]
         )
-        .unique()  # ty:ignore[unresolved-attribute]
+        .unique()  # ty:ignore[missing-attribute]
         .all()
     )
 

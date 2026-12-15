@@ -98,6 +98,8 @@ class JobSeries:
 
     cluster_name: str | None = None
     reservation: str | None = None
+    comment: str | None = None
+    time_eligible: datetime | None = None
     gpu_type_rgu: float | None = None
     gpu_type_rgu_drac: float | None = None
     requested_rgu: float | None = None

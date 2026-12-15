@@ -17,6 +17,7 @@ Result #1
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-14T17:01:00Z",
@@ -47,6 +48,7 @@ Result #1
     "submit_line": null,
     "submit_time": "2023-02-14T05:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -67,6 +69,7 @@ Result #2
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-14T23:01:00Z",
@@ -97,6 +100,7 @@ Result #2
     "submit_line": null,
     "submit_time": "2023-02-14T11:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -117,6 +121,7 @@ Result #3
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-15T05:01:00Z",
@@ -147,6 +152,7 @@ Result #3
     "submit_line": null,
     "submit_time": "2023-02-14T17:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -167,6 +173,7 @@ Result #4
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-15T11:01:00Z",
@@ -197,6 +204,7 @@ Result #4
     "submit_line": null,
     "submit_time": "2023-02-14T23:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -217,6 +225,7 @@ Result #5
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-15T17:01:00Z",
@@ -247,6 +256,7 @@ Result #5
     "submit_line": null,
     "submit_time": "2023-02-15T05:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -267,6 +277,7 @@ Result #6
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-15T23:01:00Z",
@@ -297,6 +308,7 @@ Result #6
     "submit_line": null,
     "submit_time": "2023-02-15T11:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -317,6 +329,7 @@ Result #7
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": null,
@@ -347,6 +360,7 @@ Result #7
     "submit_line": null,
     "submit_time": "2023-02-15T17:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -367,6 +381,7 @@ Result #8
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": null,
@@ -397,6 +412,7 @@ Result #8
     "submit_line": null,
     "submit_time": "2023-02-15T23:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -417,6 +433,7 @@ Result #9
     "array_job_id": 9,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-16T17:01:00Z",
@@ -447,6 +464,7 @@ Result #9
     "submit_line": null,
     "submit_time": "2023-02-16T05:00:00Z",
     "task_id": 1,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -467,6 +485,7 @@ Result #10
     "array_job_id": 9,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-16T17:01:00Z",
@@ -497,6 +516,7 @@ Result #10
     "submit_line": null,
     "submit_time": "2023-02-16T05:00:00Z",
     "task_id": 10,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -517,6 +537,7 @@ Result #11
     "array_job_id": 9,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-16T17:01:00Z",
@@ -547,6 +568,7 @@ Result #11
     "submit_line": null,
     "submit_time": "2023-02-16T05:00:00Z",
     "task_id": 13,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -567,6 +589,7 @@ Result #12
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-17T11:01:00Z",
@@ -597,6 +620,7 @@ Result #12
     "submit_line": null,
     "submit_time": "2023-02-16T23:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -617,6 +641,7 @@ Result #13
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-17T17:01:00Z",
@@ -649,6 +674,7 @@ Result #13
     "submit_line": null,
     "submit_time": "2023-02-17T05:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -669,6 +695,7 @@ Result #14
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-17T23:01:00Z",
@@ -699,6 +726,7 @@ Result #14
     "submit_line": null,
     "submit_time": "2023-02-17T11:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -719,6 +747,7 @@ Result #15
     "array_job_id": null,
     "cluster_id": 1,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-18T05:01:00Z",
@@ -749,6 +778,7 @@ Result #15
     "submit_line": null,
     "submit_time": "2023-02-17T17:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -769,6 +799,7 @@ Result #16
     "array_job_id": null,
     "cluster_id": 6,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-18T11:01:00Z",
@@ -799,6 +830,7 @@ Result #16
     "submit_line": null,
     "submit_time": "2023-02-17T23:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -819,6 +851,7 @@ Result #17
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-18T17:01:00Z",
@@ -849,6 +882,7 @@ Result #17
     "submit_line": null,
     "submit_time": "2023-02-18T05:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -869,6 +903,7 @@ Result #18
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "beaubonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-18T23:01:00Z",
@@ -899,6 +934,7 @@ Result #18
     "submit_line": null,
     "submit_time": "2023-02-18T11:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -919,6 +955,7 @@ Result #19
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-19T05:01:00Z",
@@ -949,6 +986,7 @@ Result #19
     "submit_line": null,
     "submit_time": "2023-02-18T17:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -969,6 +1007,7 @@ Result #20
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-19T11:01:00Z",
@@ -999,6 +1038,7 @@ Result #20
     "submit_line": null,
     "submit_time": "2023-02-18T23:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -1019,6 +1059,7 @@ Result #21
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 43200.0,
     "end_time": "2023-02-19T17:01:00Z",
@@ -1049,6 +1090,7 @@ Result #21
     "submit_line": null,
     "submit_time": "2023-02-19T05:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }
@@ -1069,6 +1111,7 @@ Result #22
     "array_job_id": null,
     "cluster_id": 5,
     "cluster_user": "petitbonhomme",
+    "comment": "qc rerun",
     "constraints": "x86_64&(48gb|80gb)",
     "elapsed_time": 64800.0,
     "end_time": "2023-02-20T05:01:00Z",
@@ -1099,6 +1142,7 @@ Result #22
     "submit_line": null,
     "submit_time": "2023-02-19T11:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T16:48:24Z",
     "time_limit": 43200,
     "work_dir": "/network/scratch/p/petitbonhomme/experience-demente"
 }

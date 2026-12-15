@@ -15,6 +15,7 @@ Found 1 job(s):
     "array_job_id": null,
     "cluster_id": 7,
     "cluster_user": "bramin",
+    "comment": "bench rerun",
     "constraints": "",
     "elapsed_time": 3600.0,
     "end_time": "2023-02-14T11:00:00Z",
@@ -43,6 +44,7 @@ Found 1 job(s):
     "submit_line": "",
     "submit_time": "2023-02-14T00:00:00Z",
     "task_id": null,
+    "time_eligible": "2023-02-14T00:00:00Z",
     "time_limit": 43200,
     "work_dir": "/home/drac/b/bramin/scratch"
 }

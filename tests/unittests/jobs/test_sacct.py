@@ -8,6 +8,7 @@ from sarc.cache import Cache
 from sarc.config import UTC
 from sarc.scraping.jobs import fetch_jobs
 from sarc.scraping.jobs_utils import (
+    SACCT_STATES,
     JobConversionError,
     _convert_json_fast,
     _convert_json_job,
@@ -85,6 +86,40 @@ def test_fetch_raw2(test_config, remote):
         start=datetime(2023, 2, 28, tzinfo=MTL).astimezone(UTC),
         end=datetime(2023, 3, 1, tzinfo=MTL).astimezone(UTC),
     ) == '{ "value": 2 }'.encode("utf-8")
+
+
+@pytest.mark.usefixtures("no_pkey")
+@pytest.mark.parametrize(
+    "test_config",
+    [
+        {
+            "clusters": {
+                "test": {
+                    "host": "patate",
+                    "private_key": {"file": "tests/id_test", "password": "12345"},
+                    "user_domain": "drac",
+                    "sacct_states_filter": True,
+                }
+            }
+        }
+    ],
+    indirect=True,
+)
+def test_fetch_raw_states_filter(test_config, remote):
+    # With sacct_states_filter, the list of job states goes to sacct with -s so
+    # that slurm filters per state internally. Clusters without the option get
+    # no -s at all (see test_fetch_raw), leaving sacct's default window query in
+    # charge.
+    remote.expect(
+        host="patate",
+        cmd=f"export TZ=UTC && sacct -s {','.join(SACCT_STATES)} -X -S {_dtfmt(2023, 2, 28)} -E {_dtfmt(2023, 3, 1)} --allusers --json --duplicates",
+        out=b"{}",
+    )
+    assert fetch_raw(
+        cluster=test_config.clusters["test"],
+        start=datetime(2023, 2, 28, tzinfo=MTL).astimezone(UTC),
+        end=datetime(2023, 3, 1, tzinfo=MTL).astimezone(UTC),
+    ) == "{}".encode("utf-8")
 
 
 @pytest.mark.usefixtures("no_pkey")
@@ -559,12 +594,14 @@ def test_convert_fast_none_values():
         "time_start": None,
         "time_submit": 1747064484,
         "time_timelimit": None,
+        "time_eligible": None,
         "nodes": "None assigned",
         "partition": "partition123",
         "constraints": None,
         "priority": None,
         "qos": "normal",
         "resv_name": None,
+        "comment": None,
         "work_dir": "/home/toto/my_job_name",
         "submit_line": "salloc",
         "flags": [],
@@ -584,6 +621,8 @@ def test_convert_fast_none_values():
     assert job["constraints"] is None
     assert job["priority"] is None
     assert job["reservation"] is None
+    assert job["comment"] is None
+    assert job["time_eligible"] is None
     assert job["nodes"] == []
 
 
@@ -605,12 +644,14 @@ def _fast_entry(**overrides) -> dict:
         "time_start": 1747064484,
         "time_submit": 1747064484,
         "time_timelimit": 4320,
+        "time_eligible": 1747064484,
         "nodes": "None assigned",
         "partition": "partition123",
         "constraints": None,
         "priority": 1,
         "qos": "normal",
         "resv_name": None,
+        "comment": None,
         "work_dir": "/home/toto/my_job_name",
         "submit_line": "sbatch test_job.sh",
         "flags": [],
@@ -725,6 +766,70 @@ def test_convert_json_job_time_limit_pre23(minutes, expected):
         _json_job_entry(minutes, envelope=False), "test", {"major": "22", "minor": "05"}
     )
     assert job["time_limit"] == expected
+
+
+_ABSENT = object()
+
+
+@pytest.mark.parametrize(
+    "comment,expected",
+    [
+        pytest.param(
+            {"administrator": "by admin", "job": "qc run", "system": "by slurm"},
+            "qc run",
+            id="keeps_only_the_job_comment",
+        ),
+        pytest.param({"administrator": "", "job": "", "system": ""}, None, id="empty"),
+        # v21.08 and v22.05 report an unset comment as null.
+        pytest.param(
+            {"administrator": None, "job": None, "system": None}, None, id="null"
+        ),
+        # A payload scraped before the field was read (a re-parse of old cache).
+        pytest.param(_ABSENT, None, id="absent"),
+    ],
+)
+def test_convert_json_job_comment(comment, expected):
+    entry = _json_job_entry(4320, envelope=True)
+    if comment is not _ABSENT:
+        entry["comment"] = comment
+    job = _convert_json_job(entry, "test", {"major": "24", "minor": "11"})
+    assert job["comment"] == expected
+
+
+def test_convert_json_job_time_eligible():
+    job = _convert_json_job(
+        _json_job_entry(4320, envelope=True), "test", {"major": "24", "minor": "11"}
+    )
+    assert job["time_eligible"] == datetime(2025, 5, 12, 15, 41, 24, tzinfo=UTC)
+
+    entry = _json_job_entry(4320, envelope=True)
+    entry["time"]["eligible"] = 0  # unset
+    job = _convert_json_job(entry, "test", {"major": "24", "minor": "11"})
+    assert job["time_eligible"] is None
+
+
+def test_convert_fast_comment_and_time_eligible():
+    scraped_start = datetime(2025, 5, 12, tzinfo=UTC)
+    scraped_end = datetime(2025, 7, 7, tzinfo=UTC)
+
+    job = _convert_json_fast(
+        _fast_entry(comment="qc run", time_eligible=1747064484),
+        "test",
+        scraped_start,
+        scraped_end,
+    )
+    assert job["comment"] == "qc run"
+    assert job["time_eligible"] == datetime(2025, 5, 12, 15, 41, 24, tzinfo=UTC)
+
+    # An unset comment is "" and an unset eligible time one of the NO_VAL
+    # sentinels; both store as NULL, like a payload predating the fields.
+    absent = _fast_entry()
+    absent.pop("comment")
+    absent.pop("time_eligible")
+    for entry in (_fast_entry(comment="", time_eligible=0), absent):
+        job = _convert_json_fast(entry, "test", scraped_start, scraped_end)
+        assert job["comment"] is None
+        assert job["time_eligible"] is None
 
 
 def test_convert_fast_cluster_mismatch_warning(caplog):

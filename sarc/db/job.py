@@ -131,6 +131,9 @@ class SlurmJobDB(SQLModel, table=True):
     priority: int | None = None
     qos: str | None = None
     reservation: str | None = None
+    # The job's own comment (`sbatch --comment`), not the administrator's or
+    # the system's.
+    comment: str | None = None
 
     # Flags
     CLEAR_SCHEDULING: bool = False
@@ -141,6 +144,10 @@ class SlurmJobDB(SQLModel, table=True):
 
     # temporal fields
     time_limit: int | None = None
+    # When the job became eligible to run (Slurm's TimeEligible): the submit
+    # time unless something held it back, so `start_time - time_eligible` is
+    # the queue time the user actually waits through.
+    time_eligible: datetime_utc | None = datetime_utc_field(default=None)
     # Indexed via ix_slurm_jobs_submit_id in __table_args__ (covering, INCLUDE id).
     submit_time: datetime_utc = datetime_utc_field()
     start_time: datetime_utc | None = datetime_utc_field(default=None)

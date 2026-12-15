@@ -10,13 +10,32 @@ The diagram is generated from the SQLModel metadata by
 ```
 
 `users`, `clusters` and `slurm_jobs` are the three hubs the rest of the schema
-hangs off — except `parsedates` and `healthcheckstatedb`, which stand alone.
+hangs off — except `parsedates`, `healthcheckstatedb` and the two
+`job_series_day` tables, which stand alone.
+
+## Migrations
+
+A schema change ships as a revision in `alembic/versions/`: edit the SQLModel
+class in `sarc/db/`, then generate with
+`SARC_CONFIG=<config> uv run alembic revision --autogenerate -m "…"`. Autogenerate
+diffs the SQLModel metadata against the _live_ database, so run it against one
+at the previous head — a stale database leaks its drift into the diff — and
+treat the file it writes as a draft to edit by hand: read every operation, fill
+in the docstring, make `downgrade()` undo `upgrade()` exactly. Hand-editing is
+the norm, not the exception — `alembic/env.py` excludes the `job_series` table
+from the comparison, so its columns never appear in the output, and the
+alembic_utils replaceable entities registered there (the functions, triggers,
+and the `job_series_view` wrapper) autogenerate one-directional diffs whose
+`downgrade()` must be written by hand, freezing the pre- and post-change
+definitions inside the revision — `ff2a5e9c29b7` is the model. Ruff reformats
+new revisions automatically; finish with `alembic upgrade head` against a test
+database and regenerate the diagram.
 
 ## Jobs
 
 `slurm_jobs` is one row per job, as scraped from `sacct`. `jobstatisticdb` is
 one row per (job, metric name), from Prometheus. `jobstatistics_fetchdate` is
-one row per job, written when a fetch is *attempted* and whether or not
+one row per job, written when a fetch is _attempted_ and whether or not
 Prometheus answered with anything: the next `sarc fetch prometheus` skips every
 job that already has one, so a job with no metrics is not retried forever —
 those are the rows whose `jobstatistic_id` stays NULL.
@@ -27,6 +46,16 @@ arithmetic precomputed, one wide row per job. It is not a cache — triggers
 maintain it AFTER ROW in the same transaction as the write to `slurm_jobs`, so
 a reader can only see it lag inside an in-flight transaction.
 `sarc db backfill-series` repairs or fills it, idempotently.
+
+`job_series_day` rolls `job_series` up for the dashboard's bar plots: one row
+per UTC day × (cluster, user, job state, account) of the GPU jobs, holding the
+RGU-hours of their slices in that day and how much of it was measured, used
+and wasted. It _is_ a cache: the triggers on `job_series` only note the
+(day, user) pairs a write touches, in `job_series_day_stale`, and
+`refresh_job_series_day()` recomputes those after `sarc parse jobs|prometheus`,
+`init_insert()` and `sarc db backfill-series`. Until then it lags `job_series`;
+`sarc db refresh-series-day` refreshes it by hand, `--rebuild` recomputes it
+whole.
 
 `job_series_view` is absent from the diagram because it is a view, not a table.
 It wraps `job_series` and adds only `member_type`, `supervisors` and the
@@ -64,7 +93,7 @@ It also feeds PowerBI.
 
 `clusters` also carries the scraping watermarks `end_time_sacct` and
 `end_time_prometheus`. `sarc fetch jobs` and `sarc fetch prometheus` advance
-them on each run; `init_insert()` resyncs them from the cache.
+them on each run when using auto intervals; `init_insert()` resyncs them from the config.
 
 `gpubillingdb` and `nodegpumappingdb` are `since`-stamped JSONB snapshots
 rather than normalized rows: each is a whole mapping as it stood at a date.
@@ -95,7 +124,7 @@ is the primary key.
 
 `parsedates` and `healthcheckstatedb` have no foreign keys, hence their lone
 boxes on the diagram. The first is one resume watermark per source name, read
-by `sarc parse` when `--start` is omitted. The second is one row per check: its
+by `sarc parse` when `--since` is omitted. The second is one row per check: its
 last result and message, next to a serialized copy of its configuration that
 every run rewrites from the config file — never the source of truth, but what
 `sarc health list` prints. That stored state is what lets `sarc health run`

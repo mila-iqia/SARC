@@ -2,12 +2,10 @@ import io
 import json
 import logging
 import re
-import subprocess
 from datetime import datetime, timedelta
 from typing import Iterator
 
 from hostlist import expand_hostlist
-from invoke.runners import Result
 from sqlmodel import col, update
 
 from sarc.config import UTC, ClusterConfig, config
@@ -25,6 +23,29 @@ DATE_FORMAT_HOUR = "%Y-%m-%dT%H:%M"
 
 FASTSACCT_FLAT_SCHEMA = "fastsacct-flat-v1"
 FASTSACCT_JSONL_SCHEMA = "fastsacct-jsonl-v1"
+
+# Job states passed to sacct with -s/--states when a cluster enables the
+# `sacct_states_filter` config option. Uses the compact (2-letter) state names,
+# which sacct accepts along with the long ones.
+#
+# This list was checked to be complete for slurm versions 24.05 to 26.05
+SACCT_STATES: tuple[str, ...] = (
+    "PD",  # PENDING
+    "R",  # RUNNING
+    "S",  # SUSPENDED
+    "CD",  # COMPLETED
+    "CA",  # CANCELLED
+    "F",  # FAILED
+    "TO",  # TIMEOUT
+    "NF",  # NODE_FAIL
+    "PR",  # PREEMPTED
+    "BF",  # BOOT_FAIL
+    "DL",  # DEADLINE
+    "OOM",  # OUT_OF_MEMORY
+    "RQ",  # REQUEUED
+    "RS",  # RESIZING
+    "RV",  # REVOKED
+)
 
 
 class JobConversionError(Exception):
@@ -136,28 +157,28 @@ def _date_is_utc(value: datetime) -> bool:
 
 @trace_decorator()
 def fetch_raw(cluster: ClusterConfig, start: datetime, end: datetime) -> bytes:
-    """Fetch the raw sacct data as a dict via SSH, or run sacct locally."""
+    """Fetch the raw sacct data via SSH.
+
+    Raise FetchTimeout if the SSH connection takes longer than the cluster
+    `timeout_ssh`, or the sacct command longer than the cluster `timeout`.
+    """
     fmt = "%Y-%m-%dT%H:%M"
     start_str = start.strftime(fmt)
     end_str = end.strftime(fmt)
     accounts = ",".join(cluster.accounts) if cluster.accounts else None
     accounts_option = f"-A {accounts} " if accounts else ""
-    cmd = f"{cluster.sacct_bin} {accounts_option}-X -S {start_str} -E {end_str} --allusers --json --duplicates"
+    states_option = (
+        f"-s {','.join(SACCT_STATES)} " if cluster.sacct_states_filter else ""
+    )
+    cmd = (
+        f"{cluster.sacct_bin} {accounts_option}{states_option}"
+        f"-X -S {start_str} -E {end_str} --allusers --json --duplicates"
+    )
     logger.debug(f"{cluster.name} $ {cmd}")
-    if cluster.host == "localhost":
-        results: subprocess.CompletedProcess[str] | Result = subprocess.run(
-            cmd,
-            shell=True,
-            text=True,
-            capture_output=True,
-            check=False,
-            env={"TZ": "UTC"} if not cluster.ignore_tz_utc else {},
-        )
-    else:
-        ssh = cluster.ssh
-        ssh.config.run.env = {"TZ": "UTC"} if not cluster.ignore_tz_utc else {}
-        results = ssh.run(cmd, hide=True)
-        logger.debug(results.stdout)
+    ssh = cluster.ssh
+    ssh.config.run.env = {"TZ": "UTC"} if not cluster.ignore_tz_utc else {}
+    results = cluster.ssh_run(cmd)
+    logger.debug(results.stdout)
 
     # return stdout as bytes
     return results.stdout.encode("utf-8")
@@ -228,6 +249,7 @@ def _convert_json_job(
 
     submit_time = parse_in_timezone(entry["time"]["submission"])
     assert submit_time is not None
+    eligible_time = parse_in_timezone(entry["time"].get("eligible"))
     start_time = parse_in_timezone(entry["time"]["start"])
     end_time = parse_in_timezone(entry["time"]["end"])
     elapsed_time: int = entry["time"]["elapsed"]
@@ -306,6 +328,7 @@ def _convert_json_job(
             )
         )
         and tlimit * 60,
+        time_eligible=eligible_time,
         submit_time=submit_time,
         start_time=start_time,
         end_time=end_time,
@@ -316,6 +339,8 @@ def _convert_json_job(
         priority=(entry["priority"] if v_before_23 else entry["priority"]["number"]),
         qos=entry["qos"],
         reservation=entry.get("reservation", {}).get("name") or None,
+        # sacct nests the three comments; only the job's own (--comment) is ours.
+        comment=(entry.get("comment") or {}).get("job") or None,
         work_dir=entry["working_directory"],
         submit_line=entry.get("submit_line", ""),
         **resources,
@@ -388,6 +413,7 @@ def _convert_json_fast(
         signal=entry["exitcode_signal"],
         time_limit=(tlimit := get_val32_sentinels(entry["time_timelimit"]))
         and tlimit * 60,
+        time_eligible=parse_in_timezone(entry.get("time_eligible")),
         submit_time=parse_in_timezone(entry["time_submit"]),
         start_time=parse_in_timezone(entry["time_start"]),
         end_time=end_time,
@@ -402,6 +428,9 @@ def _convert_json_fast(
         priority=entry["priority"],
         qos=entry["qos"],
         reservation=entry.get("resv_name") or None,
+        # fastsacct reports only the job's own comment (--comment), unlike
+        # sacct's nested {administrator, job, system} object.
+        comment=entry.get("comment") or None,
         work_dir=entry["work_dir"],
         submit_line=entry["submit_line"],
         **resources,

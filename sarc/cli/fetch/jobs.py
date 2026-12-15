@@ -38,11 +38,6 @@ class FetchJobs:
         ),
     )
 
-    force: bool = field(
-        action="store_true",
-        help="Force recalculating the data rather than use the cache",
-    )
-
     max_intervals: int | None = field(
         type=int,
         default=None,

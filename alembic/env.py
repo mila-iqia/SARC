@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql.psycopg import PGDialect_psycopg
 
 from alembic import context
 from sarc.config import config
-from sarc.db import get_meta, job, job_series
+from sarc.db import get_meta, job, job_series, job_series_day
 
 compiled_query = job_series.JobSeriesDB.__sql_view__.compile(
     dialect=PGDialect_psycopg(), compile_kwargs={"literal_binds": True}
@@ -36,8 +36,30 @@ job_series_entities += [
     )
     for name, (table, definition) in job_series.JOB_SERIES_TRIGGERS.items()
 ]
+job_series_day_entities: list[PGFunction | PGTrigger] = [
+    PGFunction(schema="public", signature=signature, definition=definition)
+    for signature, definition in job_series_day.JOB_SERIES_DAY_FUNCTIONS.items()
+]
+job_series_day_entities += [
+    PGTrigger(
+        schema="public",
+        signature=name,
+        definition=definition,
+        on_entity=f"public.{table}",
+        is_constraint=False,
+    )
+    for name, (table, definition) in job_series_day.JOB_SERIES_DAY_TRIGGERS.items()
+]
 
-register_entities([btree_gist, slurm_job_end, job_series_view, *job_series_entities])
+register_entities(
+    [
+        btree_gist,
+        slurm_job_end,
+        job_series_view,
+        *job_series_entities,
+        *job_series_day_entities,
+    ]
+)
 
 target_metadata = get_meta()
 
