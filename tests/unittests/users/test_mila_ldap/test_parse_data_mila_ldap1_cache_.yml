@@ -6,8 +6,8 @@
           upper: null
         value: smithj000
   display_name:
-    authoritative: John Smith the 000rd
-    suggested: null
+    authoritative: null
+    suggested: John Smith the 000rd
   email:
     authoritative: john.smith000@mila.quebec
     suggested: null
@@ -29,8 +29,8 @@
           upper: null
         value: smithj001
   display_name:
-    authoritative: John Smith the 001rd
-    suggested: null
+    authoritative: null
+    suggested: John Smith the 001rd
   email:
     authoritative: john.smith001@mila.quebec
     suggested: null
@@ -52,8 +52,8 @@
           upper: null
         value: smithj002
   display_name:
-    authoritative: John Smith the 002rd
-    suggested: null
+    authoritative: null
+    suggested: John Smith the 002rd
   email:
     authoritative: john.smith002@mila.quebec
     suggested: null
@@ -75,8 +75,8 @@
           upper: null
         value: smithj004
   display_name:
-    authoritative: John Smith the 004rd
-    suggested: null
+    authoritative: null
+    suggested: John Smith the 004rd
   email:
     authoritative: john.smith004@mila.quebec
     suggested: null
@@ -98,8 +98,8 @@
           upper: null
         value: smithj005
   display_name:
-    authoritative: John Smith the 005rd
-    suggested: null
+    authoritative: null
+    suggested: John Smith the 005rd
   email:
     authoritative: john.smith005@mila.quebec
     suggested: null
@@ -121,8 +121,8 @@
           upper: null
         value: smithj006
   display_name:
-    authoritative: John Smith the 006rd
-    suggested: null
+    authoritative: null
+    suggested: John Smith the 006rd
   email:
     authoritative: john.smith006@mila.quebec
     suggested: null
@@ -144,8 +144,8 @@
           upper: null
         value: smithj007
   display_name:
-    authoritative: John Smith the 007rd
-    suggested: null
+    authoritative: null
+    suggested: John Smith the 007rd
   email:
     authoritative: john.smith007@mila.quebec
     suggested: null
@@ -167,8 +167,8 @@
           upper: null
         value: smithj008
   display_name:
-    authoritative: John Smith the 008rd
-    suggested: null
+    authoritative: null
+    suggested: John Smith the 008rd
   email:
     authoritative: john.smith008@mila.quebec
     suggested: null
@@ -190,8 +190,8 @@
           upper: null
         value: smithj009
   display_name:
-    authoritative: John Smith the 009rd
-    suggested: null
+    authoritative: null
+    suggested: John Smith the 009rd
   email:
     authoritative: john.smith009@mila.quebec
     suggested: null

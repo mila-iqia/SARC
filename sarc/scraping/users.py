@@ -45,16 +45,18 @@ class MatchID(BaseModel):
 class IdentityValue(BaseModel):
     """One identity field (name or email) tagged with the authority of its source.
 
-    ``authoritative`` is filled by reference sources (LDAP, MyMila, ...) and may
-    replace what the database holds. ``suggested`` is filled by sources that
-    only mirror identities from elsewhere (the DRAC member list, with personal
-    emails and differently spelled names, the allocation member lists): it may
-    only fill in a value nobody provided. Without this distinction, parsing an
-    entry holding only such a source overwrites the reference values, which the
-    next full entry sets back, and each change rewrites the user's rows in
-    job_series. The two kinds survive plugin merges side by side, so authority
-    travels with the values themselves and not with the matching_id that wins
-    the merge (which follows the plugin order in the config, not authority).
+    ``authoritative`` is filled by sources holding the reference identity (the
+    MyMila names, the LDAP and MyMila emails) and may replace what the
+    database holds. ``suggested`` is filled by sources that only mirror
+    identities from elsewhere (the DRAC member list, with personal emails and
+    differently spelled names, the allocation member lists, the LDAP display
+    name whose spelling differs from the other sources): it may only fill in a
+    value nobody provided. Without this distinction, parsing an entry holding
+    only such a source overwrites the reference values, which the next full
+    entry sets back, and each change rewrites the user's rows in job_series.
+    The two kinds survive plugin merges side by side, so authority travels
+    with the values themselves and not with the matching_id that wins the
+    merge (which follows the plugin order in the config, not authority).
     """
 
     authoritative: str | None = None
