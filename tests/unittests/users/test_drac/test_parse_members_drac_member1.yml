@@ -5,8 +5,12 @@
           lower: '2023-01-01T18:54:23Z'
           upper: null
         value: johndoe
-  display_name: John Doe
-  email: john.doe@example.com
+  display_name:
+    authoritative: null
+    suggested: John Doe
+  email:
+    authoritative: null
+    suggested: john.doe@example.com
   known_matches:
   - mid: johndoe
     name: slurm_allocation_members
@@ -26,8 +30,12 @@
           lower: '2023-02-01T22:34:48Z'
           upper: null
         value: janesmith
-  display_name: Jane Smith
-  email: jane.smith@example.com
+  display_name:
+    authoritative: null
+    suggested: Jane Smith
+  email:
+    authoritative: null
+    suggested: jane.smith@example.com
   known_matches:
   - mid: janesmith
     name: slurm_allocation_members

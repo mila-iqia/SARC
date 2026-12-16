@@ -90,6 +90,7 @@ from sarc.config import PrivateKeyInfo, config
 from sarc.db.users import CredentialsDB
 from sarc.scraping.users import (
     Credentials,
+    IdentityValue,
     MatchID,
     UserMatch,
     UserScraper,
@@ -146,8 +147,10 @@ class MilaLDAPScraper(UserScraper[MilaLDAPConfig]):
                     )
                 if creds.values != []:
                     yield UserMatch(
-                        display_name=user_raw["displayName"][0],
-                        email=user_raw["mail"][0].lower(),
+                        display_name=IdentityValue(
+                            suggested=user_raw["displayName"][0]
+                        ),
+                        email=IdentityValue(authoritative=user_raw["mail"][0].lower()),
                         sort_sub=i,
                         matching_id=MatchID(
                             name="mila_ldap", mid=user_raw["mail"][0].lower()

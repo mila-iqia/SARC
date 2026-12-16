@@ -5,8 +5,12 @@
           lower: '2024-01-01T00:00:00Z'
           upper: null
         value: smithj000
-  display_name: John Smith the 000rd
-  email: john.smith000@mila.quebec
+  display_name:
+    authoritative: null
+    suggested: John Smith the 000rd
+  email:
+    authoritative: john.smith000@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith000@mila.quebec
@@ -24,8 +28,12 @@
           lower: '2024-01-01T00:00:00Z'
           upper: null
         value: smithj001
-  display_name: John Smith the 001rd
-  email: john.smith001@mila.quebec
+  display_name:
+    authoritative: null
+    suggested: John Smith the 001rd
+  email:
+    authoritative: john.smith001@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith001@mila.quebec
@@ -43,8 +51,12 @@
           lower: '2024-01-01T00:00:00Z'
           upper: null
         value: smithj002
-  display_name: John Smith the 002rd
-  email: john.smith002@mila.quebec
+  display_name:
+    authoritative: null
+    suggested: John Smith the 002rd
+  email:
+    authoritative: john.smith002@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith002@mila.quebec
@@ -62,8 +74,12 @@
           lower: '2024-01-01T00:00:00Z'
           upper: null
         value: smithj004
-  display_name: John Smith the 004rd
-  email: john.smith004@mila.quebec
+  display_name:
+    authoritative: null
+    suggested: John Smith the 004rd
+  email:
+    authoritative: john.smith004@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith004@mila.quebec
@@ -81,8 +97,12 @@
           lower: '2024-01-01T00:00:00Z'
           upper: null
         value: smithj005
-  display_name: John Smith the 005rd
-  email: john.smith005@mila.quebec
+  display_name:
+    authoritative: null
+    suggested: John Smith the 005rd
+  email:
+    authoritative: john.smith005@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith005@mila.quebec
@@ -100,8 +120,12 @@
           lower: '2024-01-01T00:00:00Z'
           upper: null
         value: smithj006
-  display_name: John Smith the 006rd
-  email: john.smith006@mila.quebec
+  display_name:
+    authoritative: null
+    suggested: John Smith the 006rd
+  email:
+    authoritative: john.smith006@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith006@mila.quebec
@@ -119,8 +143,12 @@
           lower: '2024-01-01T00:00:00Z'
           upper: null
         value: smithj007
-  display_name: John Smith the 007rd
-  email: john.smith007@mila.quebec
+  display_name:
+    authoritative: null
+    suggested: John Smith the 007rd
+  email:
+    authoritative: john.smith007@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith007@mila.quebec
@@ -138,8 +166,12 @@
           lower: '2024-01-01T00:00:00Z'
           upper: null
         value: smithj008
-  display_name: John Smith the 008rd
-  email: john.smith008@mila.quebec
+  display_name:
+    authoritative: null
+    suggested: John Smith the 008rd
+  email:
+    authoritative: john.smith008@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith008@mila.quebec
@@ -157,8 +189,12 @@
           lower: '2024-01-01T00:00:00Z'
           upper: null
         value: smithj009
-  display_name: John Smith the 009rd
-  email: john.smith009@mila.quebec
+  display_name:
+    authoritative: null
+    suggested: John Smith the 009rd
+  email:
+    authoritative: john.smith009@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith009@mila.quebec

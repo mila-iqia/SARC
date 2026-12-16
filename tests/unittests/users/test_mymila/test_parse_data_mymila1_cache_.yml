@@ -1,6 +1,10 @@
 - associated_accounts: {}
-  display_name: Jane Smith000
-  email: john.smith000@mila.quebec
+  display_name:
+    authoritative: Jane Smith000
+    suggested: null
+  email:
+    authoritative: john.smith000@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith000@mila.quebec
@@ -16,8 +20,12 @@
   supervisors:
     values: []
 - associated_accounts: {}
-  display_name: John Smith001
-  email: john.smith001@mila.quebec
+  display_name:
+    authoritative: John Smith001
+    suggested: null
+  email:
+    authoritative: john.smith001@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith001@mila.quebec
@@ -33,8 +41,12 @@
   supervisors:
     values: []
 - associated_accounts: {}
-  display_name: Jane Smith004
-  email: john.smith004@mila.quebec
+  display_name:
+    authoritative: Jane Smith004
+    suggested: null
+  email:
+    authoritative: john.smith004@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith004@mila.quebec
@@ -52,8 +64,12 @@
       - mid: john.smith001@mila.quebec
         name: mila_ldap
 - associated_accounts: {}
-  display_name: John Smith005
-  email: john.smith005@mila.quebec
+  display_name:
+    authoritative: John Smith005
+    suggested: null
+  email:
+    authoritative: john.smith005@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith005@mila.quebec
@@ -69,8 +85,12 @@
   supervisors:
     values: []
 - associated_accounts: {}
-  display_name: Jane Smith006
-  email: john.smith006@mila.quebec
+  display_name:
+    authoritative: Jane Smith006
+    suggested: null
+  email:
+    authoritative: john.smith006@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith006@mila.quebec
@@ -90,8 +110,12 @@
       - mid: john.smith001@mila.quebec
         name: mila_ldap
 - associated_accounts: {}
-  display_name: John Smith007
-  email: john.smith007@mila.quebec
+  display_name:
+    authoritative: John Smith007
+    suggested: null
+  email:
+    authoritative: john.smith007@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith007@mila.quebec
@@ -109,8 +133,12 @@
       - mid: john.smith001@mila.quebec
         name: mila_ldap
 - associated_accounts: {}
-  display_name: Jane Smith008
-  email: john.smith008@mila.quebec
+  display_name:
+    authoritative: Jane Smith008
+    suggested: null
+  email:
+    authoritative: john.smith008@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith008@mila.quebec
@@ -126,8 +154,12 @@
   supervisors:
     values: []
 - associated_accounts: {}
-  display_name: John Smith009
-  email: john.smith009@mila.quebec
+  display_name:
+    authoritative: John Smith009
+    suggested: null
+  email:
+    authoritative: john.smith009@mila.quebec
+    suggested: null
   known_matches: []
   matching_id:
     mid: john.smith009@mila.quebec

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from importlib.metadata import entry_points
 from typing import Any, Callable, Protocol, Type, overload
 
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import BaseModel, Field, field_serializer, model_validator
 from serieux import IncludeFile, Serieux, WorkingDirectory
 from serieux.features.encrypt import EncryptionKey
 from sqlmodel import Session, and_, or_, select
@@ -42,10 +42,42 @@ class MatchID(BaseModel):
         )
 
 
+class IdentityValue(BaseModel):
+    """One identity field (name or email) tagged with the authority of its source.
+
+    ``authoritative`` is filled by sources holding the reference identity (the
+    MyMila names, the LDAP and MyMila emails) and may replace what the
+    database holds. ``suggested`` is filled by sources that only mirror
+    identities from elsewhere (the DRAC member list, with personal emails and
+    differently spelled names, the allocation member lists, the LDAP display
+    name whose spelling differs from the other sources): it may only fill in a
+    value nobody provided. Without this distinction, parsing an entry holding
+    only such a source overwrites the reference values, which the next full
+    entry sets back, and each change rewrites the user's rows in job_series.
+    The two kinds survive plugin merges side by side, so authority travels
+    with the values themselves and not with the matching_id that wins the
+    merge (which follows the plugin order in the config, not authority).
+    """
+
+    authoritative: str | None = None
+    suggested: str | None = None
+
+    # Built-in scrapers spell out the authority of their values by building
+    # IdentityValue; plain strings (or None for unknown) are still accepted,
+    # so external plugins written before this field existed keep working and
+    # count as reference sources.
+    @model_validator(mode="before")
+    @classmethod
+    def _plain_string_is_authoritative(cls, data: Any) -> Any:
+        if data is None or isinstance(data, str):
+            return {"authoritative": data}
+        return data
+
+
 # Any value set to None is considered to mean "unknown"
 class UserMatch(BaseModel):
-    display_name: str | None = None
-    email: str | None = None
+    display_name: IdentityValue = Field(default_factory=IdentityValue)
+    email: IdentityValue = Field(default_factory=IdentityValue)
     sort_main: int = 0
     sort_sub: int
 
@@ -110,11 +142,17 @@ def update_user_match(*, value: UserMatch, update: UserMatch) -> None:
     """
     Fills in any missing information in value with the data in update.
     """
-    if value.display_name is None:
-        value.display_name = update.display_name
+    # Merge the two identity kinds independently: a suggested value never
+    # fills in nor hides an authoritative one, and the other way around.
+    if value.display_name.authoritative is None:
+        value.display_name.authoritative = update.display_name.authoritative
+    if value.display_name.suggested is None:
+        value.display_name.suggested = update.display_name.suggested
 
-    if value.email is None:
-        value.email = update.email
+    if value.email.authoritative is None:
+        value.email.authoritative = update.email.authoritative
+    if value.email.suggested is None:
+        value.email.suggested = update.email.suggested
 
     name_dict = {mid.name: mid for mid in value.known_matches}
 
@@ -281,10 +319,20 @@ def update_user(sess: Session, user: UserMatch) -> None:
             merge_users(sess, db_user, db_extra)
         sess.flush()
 
-        if user.display_name is not None:
-            db_user.display_name = user.display_name
-        if user.email is not None:
-            db_user.email = user.email
+        # An authoritative name/email (from a reference source) replaces what
+        # the DB holds; a suggested one (from a source that only mirrors
+        # identities) only fills in what is still missing. The decision is
+        # made on the values themselves, not on which matching_id won the
+        # merge: the winning source follows the plugin order in the config,
+        # not authority.
+        if user.display_name.authoritative is not None:
+            db_user.display_name = user.display_name.authoritative
+        elif user.display_name.suggested is not None and not db_user.display_name:
+            db_user.display_name = user.display_name.suggested
+        if user.email.authoritative is not None:
+            db_user.email = user.email.authoritative
+        elif user.email.suggested is not None and not db_user.email:
+            db_user.email = user.email.suggested
         for mid in user.known_matches.union((user.matching_id,)):
             if mid.name not in db_user.matching_ids:
                 db_user.matching_ids[mid.name] = mid.mid
@@ -379,11 +427,20 @@ def update_user_db(sess: Session, user: UserMatch, db_user: UserDB) -> None:
 
 @trace_decorator()
 def insert_new(sess: Session, user: UserMatch) -> None:
-    if user.display_name is None:
+    # Prefer the reference name/email; a source that only mirrors identities
+    # can still seed a user nobody else knows, the reference sources will set
+    # the values straight on their next pass.
+    display_name = user.display_name.authoritative
+    if display_name is None:
+        display_name = user.display_name.suggested
+    if display_name is None:
         logger.error("Attempting to add a new user with missing attributes: %s", user)
         return
     # Some sources do not know the email: it may be filled later by another one.
-    db_user = UserDB(display_name=user.display_name, email=user.email or "")
+    email = user.email.authoritative
+    if email is None:
+        email = user.email.suggested or ""
+    db_user = UserDB(display_name=display_name, email=email)
     sess.add(db_user)
     sess.flush()
     for match_id in user.known_matches:
