@@ -391,6 +391,15 @@ def valid_merge[T, U](
         )
 
 
+def _principal_first(supervisor_ids: list[int]) -> list[int]:
+    """Keep the principal supervisor first and sort the co-supervisors by id.
+
+    The sort makes the stored list independent of the order in which a source
+    gives the co-supervisors.
+    """
+    return supervisor_ids[:1] + sorted(supervisor_ids[1:])
+
+
 @trace_decorator()
 def update_user_db(sess: Session, user: UserMatch, db_user: UserDB) -> None:
     # truncate=True because the scraped data is a re-report of the current
@@ -420,7 +429,7 @@ def update_user_db(sess: Session, user: UserMatch, db_user: UserDB) -> None:
     valid_merge(
         user.supervisors,
         db_user.supervisors,
-        map=lambda v: sorted(map_super(m) for m in v),
+        map=lambda v: _principal_first([map_super(m) for m in v]),
         truncate=True,
     )  # ty:ignore[no-matching-overload]
 

@@ -21,6 +21,7 @@ from sarc.scraping.users import (
     UserMatch,
     UserScraper,
     _builtin_scrapers,
+    _principal_first,
     fetch_users,
     get_user_scraper,
     parse_ce,
@@ -802,3 +803,7 @@ def test_principal_supervisor_stays_first(read_write_db):
     student = UserDB.by_email(read_write_db, "bob.student@example.com")
     assert student is not None
     assert student.supervisors.get_value(start) == [principal.id, co_supervisor.id]
+
+
+def test_principal_first_sorts_only_the_co_supervisors():
+    assert _principal_first([30, 20, 10]) == [30, 10, 20]
