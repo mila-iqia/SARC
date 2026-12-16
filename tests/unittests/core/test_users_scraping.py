@@ -21,6 +21,7 @@ from sarc.scraping.users import (
     UserMatch,
     UserScraper,
     _builtin_scrapers,
+    _principal_first,
     fetch_users,
     get_user_scraper,
     parse_ce,
@@ -760,3 +761,49 @@ def test_update_user_authoritative_wins_whatever_the_matching_id(read_write_db):
 
     assert user.display_name == "Alice Reference"
     assert user.email == "alice@mila.quebec"
+
+
+def test_principal_supervisor_stays_first(read_write_db):
+    """MyMila lists a student's principal supervisor first, then the
+    co-supervisor. The list stored for the student must keep that order."""
+    co_supervisor = UserDB(display_name="Prof Co", email="prof.co@example.com")
+    read_write_db.add(co_supervisor)
+    read_write_db.flush()
+    read_write_db.add(
+        MatchingID(user_id=co_supervisor.id, plugin_name="mock", match_id="co_sup")
+    )
+    principal = UserDB(
+        display_name="Prof Principal", email="prof.principal@example.com"
+    )
+    read_write_db.add(principal)
+    read_write_db.flush()
+    read_write_db.add(
+        MatchingID(user_id=principal.id, plugin_name="mock", match_id="principal_sup")
+    )
+    assert co_supervisor.id is not None and principal.id is not None
+    # The co-supervisor has the smaller id: a list sorted by id starts with them.
+    assert co_supervisor.id < principal.id
+
+    start = datetime(2024, 9, 1, tzinfo=UTC)
+    end = datetime(2025, 9, 1, tzinfo=UTC)
+    um = UserMatch(
+        display_name="Bob Student",
+        email="bob.student@example.com",
+        sort_sub=0,
+        matching_id=MatchID(name="mock", mid="student"),
+    )
+    um.supervisors.insert(
+        [MatchID(name="mock", mid="principal_sup"), MatchID(name="mock", mid="co_sup")],
+        start,
+        end,
+    )
+
+    update_user(read_write_db, um)
+
+    student = UserDB.by_email(read_write_db, "bob.student@example.com")
+    assert student is not None
+    assert student.supervisors.get_value(start) == [principal.id, co_supervisor.id]
+
+
+def test_principal_first_sorts_only_the_co_supervisors():
+    assert _principal_first([30, 20, 10]) == [30, 10, 20]
