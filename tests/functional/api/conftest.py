@@ -4,10 +4,8 @@ import gifnoc
 import httpx2
 import pytest
 from easy_oauth.testing.utils import OAuthMock
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from sarc.config import config
 from sarc.rest.client import SarcClient
 
 
@@ -37,14 +35,10 @@ def _refreshed_session():
     yield from session_dep()
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture(scope="session")
 def app(oauth_mock, oauth_port):
-    from sarc.api.metrics import router as metrics_router
+    from sarc.api.app import create_app
     from sarc.api.metrics import session_dep
-    from sarc.api.reports import browser_router as reports_browser_router
-    from sarc.api.reports import router as reports_router
-    from sarc.api.slack import router as slack_router
-    from sarc.api.v0 import router
 
     def client(email=None):
         """Create a test client for the FastAPI app."""
@@ -58,25 +52,15 @@ def app(oauth_mock, oauth_port):
     }
 
     with gifnoc.overlay(oauth_overrides):
-        app = FastAPI()
+        # The same app factory production uses (all routers plus the OAuth
+        # gate from the config), so these tests cannot drift from it.
+        app = create_app()
         app.client = client
-        app.include_router(router)
-        # The /dash router shares the same OAuth gate (Depends(requestor)); mount
-        # it here so test_metrics can reuse app.client(email) for the three roles.
-        app.include_router(metrics_router)
+        # The /dash router shares the same OAuth gate (Depends(requestor));
+        # mount it here so test_metrics can reuse app.client(email) for the
+        # three roles. Tests write through plain sessions, so each /dash
+        # request refreshes job_series_day first, as the writers do.
         app.dependency_overrides[session_dep] = _refreshed_session
-        # Public report uploads (no auth gate) and the admin-only /reports
-        # browse interface, exercised by test_upload_report and
-        # test_reports_browser.
-        app.include_router(reports_router)
-        app.include_router(reports_browser_router)
-        # Signature-verified (not OAuth-gated) Slack interactivity, exercised
-        # by test_slack_interactivity.
-        app.include_router(slack_router)
-        server_config = config.server
-        assert server_config is not None
-        if server_config.auth is not None:
-            server_config.auth.install(app)
 
         yield app
 

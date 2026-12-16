@@ -1,3 +1,3 @@
-from sarc.db import init_insert
+from sarc.db import init_insert  # pragma: no cover
 
-init_insert()
+init_insert()  # pragma: no cover

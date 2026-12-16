@@ -134,6 +134,10 @@ iguane = { git = "https://github.com/mila-iqia/IGUANE.git", rev = "9cd7b5e125303
 [tool.pytest_env]
 TQDM_DISABLE = "1"
 
+[tool.coverage.report]
+# Not logic, and only reachable by running the module as a script
+exclude_also = ['if __name__ == "__main__":']
+
 [tool.hatch.build.targets.sdist]
 include = ["sarc"]
 
