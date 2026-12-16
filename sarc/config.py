@@ -510,7 +510,7 @@ class OTLPEndpoint:
         if self.token is None:
             return {}
         else:
-            return {"Authorization": "Bearer {self.token}"}
+            return {"Authorization": f"Bearer {self.token}"}
 
 
 @dataclass
