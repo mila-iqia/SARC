@@ -16,8 +16,8 @@ from datetime import datetime
 
 from sarc.notifications.delivery import ACK_ACTION_ID, HELP_ACTION_ID, NotificationKind
 
-ACK_BUTTON_LABEL = "✅ I've read this message"
-HELP_BUTTON_LABEL = "🙋 I would like some help"
+ACK_BUTTON_LABEL = "✅ Got it"
+HELP_BUTTON_LABEL = "🙋 Need help"
 
 ACKED_FALLBACK_TEXT = "✅ Acknowledged — thanks!"
 HELPED_FALLBACK_TEXT = "🙋 Help requested — the IDT team will reach out."
