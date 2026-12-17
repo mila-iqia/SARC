@@ -24,6 +24,7 @@ bottom_jobs_count:{bottom_jobs_count}
 ```
 {bottom_jobs_section}
 ```
+{{ack_buttons}}
 Track your usage over time: {dashboard_url}&utm_campaign=underusage_report_{send_date}
 """
 

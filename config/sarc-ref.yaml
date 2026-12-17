@@ -134,7 +134,9 @@ sarc:
       # {window_weeks}, {window_range}, {rgu_allocated}, {user_allocated},
       # {rgu_wasted}, {user_wasted}, {avg_utilization}, {rgu_unit}, {user_unit},
       # {bottom_jobs_count}, {bottom_jobs_section}, {dashboard_url},
-      # {send_date} (run date, YYYY-MM-DD).
+      # {send_date} (run date, YYYY-MM-DD). Must also carry the escaped
+      # {{ack_buttons}} anchor line (escaped braces) where the ack/help
+      # buttons are inserted inside the body.
     usage_report_template:
       "" # Template for the neutral usage report body; placeholders: {name},
       # {window_weeks}, {window_range}, {rgu_allocated}, {user_allocated},

@@ -77,9 +77,12 @@ def main() -> int:
         "message": {
             "ts": args.message_ts,
             "blocks": [
-                {"type": "section", "text": {"type": "mrkdwn", "text": "(body)"}},
-                # usage reports carry no buttons (mirrors the real message):
+                # usage reports carry no buttons (mirrors the real message);
+                # the buttons sit at the body's anchor, between the two body
+                # halves the anchor splits the message into:
+                {"type": "section", "text": {"type": "mrkdwn", "text": "(body before anchor)"}},
                 *(build_ack_blocks(args.kind, window_end) or []),
+                {"type": "section", "text": {"type": "mrkdwn", "text": "(body after anchor)"}},
             ],
         },
         "actions": [{"action_id": action_id, "value": value}],
