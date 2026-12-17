@@ -164,7 +164,7 @@ def test_get_gpu_type(
         "sarc.scraping.series.get_job_time_series_batched", mock_get_job_time_series
     )
 
-    assert cli_main(["fetch", "prometheus", "--cluster_name", "raisin"]) == 0
+    assert cli_main(["fetch", "prometheus", "--cluster-names", "raisin"]) == 0
     assert cli_main(["parse", "prometheus", "--since", "2023-02-14T00:00"]) == 0
     assert mock_compute_job_statistics.called == 1
     assert mock_get_job_time_series.called == 1
@@ -306,7 +306,7 @@ def test_tracer_with_multiple_clusters_and_dates_and_prometheus(
 
     assert cli_main(["parse", "jobs", "--since", "2023-02-14T00:00"]) == 0
 
-    assert cli_main(["fetch", "prometheus", "--cluster_name", "raisin", "patate"]) == 0
+    assert cli_main(["fetch", "prometheus", "--cluster-names", "raisin", "patate"]) == 0
     assert cli_main(["parse", "prometheus", "--since", "2023-02-14T00:00"]) == 0
 
     jobless_read_write_db.commit()
@@ -401,7 +401,7 @@ def test_acquire_prometheus_for_cluster_without_prometheus(
     caplog.set_level(logging.INFO)
 
     assert (
-        cli_main(["fetch", "prometheus", "--cluster_name", "raisin_no_prometheus"]) == 0
+        cli_main(["fetch", "prometheus", "--cluster-names", "raisin_no_prometheus"]) == 0
     )
 
     assert len(list(get_jobs())) == 0
@@ -471,7 +471,7 @@ def test_fetch_prometheus_records_fetch_date(
         "sarc.scraping.series.get_job_time_series_batched", mock_get_job_time_series
     )
 
-    assert cli_main(["fetch", "prometheus", "--cluster_name", "raisin"]) == 0
+    assert cli_main(["fetch", "prometheus", "--cluster-names", "raisin"]) == 0
     assert mock_get_job_time_series.called == 1
 
     # Fetch record created; jobstatistic_id not set yet (parse hasn't run)
@@ -535,7 +535,7 @@ def test_fetch_prometheus_skip_failed(
     )
 
     # First fetch: job selected, prometheus returns nothing — fetch record created
-    assert cli_main(["fetch", "prometheus", "--cluster_name", "raisin"]) == 0
+    assert cli_main(["fetch", "prometheus", "--cluster-names", "raisin"]) == 0
     assert call_count == 1
 
     jobless_read_write_db.expire_all()
@@ -544,7 +544,7 @@ def test_fetch_prometheus_skip_failed(
     assert fetch_records[0].jobstatistic_id is None
 
     # Second fetch (default): already attempted → job skipped
-    assert cli_main(["fetch", "prometheus", "--cluster_name", "raisin"]) == 0
+    assert cli_main(["fetch", "prometheus", "--cluster-names", "raisin"]) == 0
     assert call_count == 1  # unchanged
 
 
@@ -565,7 +565,7 @@ def test_fetch_prometheus_end_time_without_jobs(cli_main, time_machine):
     now = orig_end_time + timedelta(days=3)
     time_machine.move_to(now, tick=False)
 
-    assert cli_main(["fetch", "prometheus", "--cluster_name", "raisin"]) == 0
+    assert cli_main(["fetch", "prometheus", "--cluster-names", "raisin"]) == 0
 
     assert _cluster_end_time_prometheus("raisin") == now
 
@@ -611,6 +611,6 @@ def test_fetch_prometheus_end_time_with_jobs(
     now = orig_end_time + timedelta(days=1)
     time_machine.move_to(now, tick=False)
 
-    assert cli_main(["fetch", "prometheus", "--cluster_name", "raisin"]) == 0
+    assert cli_main(["fetch", "prometheus", "--cluster-names", "raisin"]) == 0
 
     assert _cluster_end_time_prometheus("raisin") == now

@@ -23,7 +23,6 @@ These go before the group name: `sarc -vv fetch jobs …`.
 
 - `-v`/`--verbose`: `-v` logs at INFO, `-vv` at DEBUG. With no `-v`, the level comes from `logging.log_level` in the config (or DEBUG when the config has no `logging` section). Three or more `-v` falls back to the configured level.
 - `--color`: accepted, currently has no effect.
-- Option names follow the Python field they come from, so most use underscores (`--max_intervals`, `--update_parsed_date`). The newer `usage` and `health` commands also register the hyphenated spelling (`--as-of`, `--dry-run`), and `parse diskusage --from` doubles as `--from_` because `from` is a Python keyword.
 
 `SARC_CONFIG` must point at the config for every command. `SERIEUX_PASSWORD` must hold the master password whenever an encrypted value is read or written — that is, for any config that stores its secrets encrypted, and always for the [encrypt](#encrypt) commands.
 
@@ -51,7 +50,7 @@ All data fetched by sarc has a fetch and a parse step. The fetch step will gathe
 
 A table keeps track of the last cache entry that was parsed and the parse commands automatically default to that. If you specify a manual `--since` date, it will overwrite the saved date after the first successfully parsed entry.
 
-The parse commands of `users`, `jobs` and `prometheus` share two options: `--since` to replay from a date instead of the saved one, and `--update_parsed_date` — pass `--noupdate_parsed_date` to replay a window without moving the watermark, which is what you want when a manual replay runs next to the scheduled parse. A naive `--since` date is read as _local_ time for these three (`slurmconfig` and `diskusage` read it as UTC), so spell the offset out when it matters.
+The parse commands of `users`, `jobs` and `prometheus` share two options: `--since` to replay from a date instead of the saved one, and `--update-parsed-date` — pass `--no-update-parsed-date` to replay a window without moving the watermark, which is what you want when a manual replay runs next to the scheduled parse. A naive `--since` date is read as _local_ time for these three (`slurmconfig` and `diskusage` read it as UTC), so spell the offset out when it matters.
 
 `parse jobs` and `parse prometheus` additionally bring the `job_series_day` rollup up to date and vacuum the database when they finish ([db](#db) is the manual version of that refresh).
 
@@ -137,11 +136,11 @@ Each run writes a single entry to the `disk_usage` subdirectory of the cache, ho
 
 To parse the fetched data run:
 
-`SARC_CONFIG=config_file.yaml sarc parse diskusage --from 2025-01-01`
+`SARC_CONFIG=config_file.yaml sarc parse diskusage --since 2025-01-01`
 
-This stream is the exception to the [fetch and parse split](#fetch-and-parse-split): there is no resume watermark for it. `--from` is mandatory and nothing is remembered between runs, so every run parses all cache entries from that date onward. A naive date is interpreted as UTC.
+This stream is the exception to the [fetch and parse split](#fetch-and-parse-split): there is no resume watermark for it. `--since` is mandatory and nothing is remembered between runs, so every run parses all cache entries from that date onward. A naive date is interpreted as UTC.
 
-Parsing inserts one `diskusage_reports` row per cache entry, with a `diskusage_groups` and `diskusage_users` row for each project and user in the report (see [db tables](../dev_overview/db_tables.md)). It plainly inserts — parsing twice over a window duplicates the reports in it, so advance `--from` past what you have already parsed, and clean up duplicates by hand if you did re-parse a window. A cache entry written by a scraper that is no longer registered makes the parse fail.
+Parsing inserts one `diskusage_reports` row per cache entry, with a `diskusage_groups` and `diskusage_users` row for each project and user in the report (see [db tables](../dev_overview/db_tables.md)). It plainly inserts — parsing twice over a window duplicates the reports in it, so advance `--since` past what you have already parsed, and clean up duplicates by hand if you did re-parse a window. A cache entry written by a scraper that is no longer registered makes the parse fail.
 
 The data is insert-only history: nothing prunes the reports, and nothing re-reads the database except direct SQL.
 

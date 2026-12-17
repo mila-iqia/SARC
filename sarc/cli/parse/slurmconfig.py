@@ -2,11 +2,11 @@ import io
 import logging
 from dataclasses import dataclass
 from datetime import datetime
-from typing import IO, Iterator, cast
+from typing import IO, Annotated, Iterator, cast
 
+from cyclopts import Parameter
 from hostlist import expand_hostlist
 from pydantic import BaseModel
-from simple_parsing import field
 from sqlmodel import Session
 
 from sarc.cache import Cache
@@ -17,41 +17,42 @@ from sarc.db.runstate import get_parsed_date, set_parsed_date
 logger = logging.getLogger(__name__)
 
 
-@dataclass
-class ParseSlurmConfig:
-    threshold: float = field(
-        alias=["-t"],
-        required=False,
-        default=0.1,
-        help=(
-            "Maximum allowed difference (in %%) between two billings for a GPU in different partitions. "
-            "Default is 0.1 (%%)."
-        ),
-    )
-    since: str | None = field(
-        alias=["-s"],
-        required=False,
-        default=None,
-        help=(
-            "Start parsing the cache from the specified date. "
-            "Must be in ISO format. If timezone is not specified, interpreted as UTC. "
-            "Default: oldest date in cache."
-        ),
-    )
-
-    def execute(self) -> int:
-        if self.since is None:
-            ts = None
-        else:
-            ts = datetime.fromisoformat(self.since)
-            if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=UTC)
-            ts = ts.astimezone(UTC)
-        with config.db.session() as sess:
-            return parse_slurmconfig(sess, ts, self.threshold)
-
-
 def parse_slurmconfig(
+    threshold: Annotated[
+        float,
+        Parameter(
+            name=["--threshold", "-t"],
+            help=(
+                "Maximum allowed difference (in %) between two billings for a GPU in different partitions. "
+                "Default is 0.1 (%)."
+            ),
+        ),
+    ] = 0.1,
+    since: Annotated[
+        str | None,
+        Parameter(
+            name=["--since", "-s"],
+            help=(
+                "Start parsing the cache from the specified date. "
+                "Must be in ISO format. If timezone is not specified, interpreted as UTC. "
+                "Default: oldest date in cache."
+            ),
+        ),
+    ] = None,
+) -> int:
+    """Parse the slurm_conf cache entries into the database."""
+    if since is None:
+        ts = None
+    else:
+        ts = datetime.fromisoformat(since)
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=UTC)
+        ts = ts.astimezone(UTC)
+    with config.db.session() as sess:
+        return parse_slurmconfig_cache(sess, ts, threshold)
+
+
+def parse_slurmconfig_cache(
     sess: Session, ts: datetime | None, threshold: int | float
 ) -> int:
     cache = Cache(subdirectory="slurm_conf")

@@ -39,7 +39,7 @@ def test_update_drac_diskusage_one(file_regression, remote, empty_read_write_db)
         out=str.encode(raw_report),
     )
     main(["fetch", "diskusage", "-c", "gerudo"])
-    main(["parse", "diskusage", "--from", "2023-05-11"])
+    main(["parse", "diskusage", "--since", "2023-05-11"])
 
     data = empty_read_write_db.exec(
         select(DiskUsageDB)
@@ -96,7 +96,7 @@ def test_update_drac_diskusage_two(
     main(["fetch", "diskusage", "-c", "gerudo"])
     time_machine.move_to("2023-05-12T00:05+00:00", tick=False)
     main(["fetch", "diskusage", "-c", "hyrule"])
-    main(["parse", "diskusage", "--from", "2023-05-11"])
+    main(["parse", "diskusage", "--since", "2023-05-11"])
     data = empty_read_write_db.exec(
         select(DiskUsageDB)
         .join(SlurmClusterDB, SlurmClusterDB.id == DiskUsageDB.cluster_id)

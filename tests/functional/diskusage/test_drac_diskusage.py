@@ -72,7 +72,7 @@ def test_drac_acquire_storages(remote, cli_main, file_regression, empty_read_wri
     )
 
     cli_main(["fetch", "diskusage", "-c", "hyrule"])
-    cli_main(["parse", "diskusage", "--from", "2023-05-11"])
+    cli_main(["parse", "diskusage", "--since", "2023-05-11"])
 
     data = empty_read_write_db.exec(
         select(DiskUsageDB)

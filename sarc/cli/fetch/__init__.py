@@ -1,27 +1,17 @@
-from dataclasses import dataclass
+from cyclopts import App
 
-from simple_parsing import subparsers
+from .diskusage import fetch_diskusage
+from .jobs import fetch_jobs
+from .prometheus import fetch_prometheus
+from .slurmconfig import fetch_slurmconfig
+from .users import fetch_users
 
-from .diskusage import FetchDiskUsage
-from .jobs import FetchJobs
-from .prometheus import FetchPrometheus
-from .slurmconfig import FetchSlurmConfig
-from .users import FetchUsers
+fetch_app = App(
+    name="fetch", help="Acquire raw data from the clusters and store them in the cache."
+)
 
-
-@dataclass
-class Fetch:
-    command: (
-        FetchUsers | FetchDiskUsage | FetchSlurmConfig | FetchJobs | FetchPrometheus
-    ) = subparsers(
-        {
-            "users": FetchUsers,
-            "diskusage": FetchDiskUsage,
-            "slurmconfig": FetchSlurmConfig,
-            "jobs": FetchJobs,
-            "prometheus": FetchPrometheus,
-        }
-    )
-
-    def execute(self) -> int:
-        return self.command.execute()
+fetch_app.command(name="users")(fetch_users)
+fetch_app.command(name="diskusage")(fetch_diskusage)
+fetch_app.command(name="slurmconfig")(fetch_slurmconfig)
+fetch_app.command(name="jobs")(fetch_jobs)
+fetch_app.command(name="prometheus")(fetch_prometheus)

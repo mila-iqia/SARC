@@ -1,16 +1,11 @@
-from dataclasses import dataclass
+from cyclopts import App
 
-from simple_parsing import subparsers
+from .list import health_list
+from .run import health_run
 
-from .list import HealthListCommand
-from .run import HealthRunCommand
+health_app = App(
+    name="health", help="Run the health checks and read back their last results."
+)
 
-
-@dataclass
-class Health:
-    command: HealthRunCommand | HealthListCommand = subparsers(
-        {"run": HealthRunCommand, "list": HealthListCommand}
-    )
-
-    def execute(self) -> int:
-        return self.command.execute()
+health_app.command(name="run")(health_run)
+health_app.command(name="list")(health_list)

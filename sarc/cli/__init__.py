@@ -1,19 +1,19 @@
 import logging
 import time
-from dataclasses import dataclass
 from types import SimpleNamespace
+from typing import Annotated
 
-from simple_parsing import ArgumentParser, field, subparsers
+from cyclopts import App, Parameter
 
 from sarc.logging import getSlackReport, setupLogging
 from sarc.patch import load
 
-from .db import Db
-from .encrypt import Encrypt
-from .fetch import Fetch
-from .health import Health
-from .parse import Parse
-from .usage import Usage
+from .db import db_app
+from .encrypt import encrypt_app
+from .fetch import fetch_app
+from .health import health_app
+from .parse import parse_app
+from .usage import usage_app
 
 colors = SimpleNamespace(
     grey="\033[38;21m",
@@ -49,46 +49,50 @@ class NiceHandler(logging.StreamHandler):
         return "".join(parts)
 
 
-@dataclass
-class CLI:
-    command: Health | Fetch | Parse | Encrypt | Usage | Db = subparsers(
-        {
-            "health": Health,
-            "fetch": Fetch,
-            "parse": Parse,
-            "encrypt": Encrypt,
-            "usage": Usage,
-            "db": Db,
-        }
-    )
+app = App(name="sarc", help="SARC: the Mila cluster instrumentation toolkit.")
 
-    color: bool = False
-    verbose: int = field(
-        alias=["-v"],
-        default=0,
-        help="logging levels of information about the process (-v: INFO. -vv: DEBUG)",
-        action="count",
-    )
+for group_app in (health_app, fetch_app, parse_app, encrypt_app, usage_app, db_app):
+    app.command(group_app)
 
-    def execute(self) -> int:
-        # build command name
-        command_names = []
-        c: object = self.command
-        while c is not None:
-            command_names.append(c.__class__.__name__)
-            if hasattr(c, "command"):
-                c = c.command
-            else:
-                c = None
 
-        setupLogging(verbose_level=self.verbose, command_name=".".join(command_names))
-        report = getSlackReport()
+def _as_rc(result: int | None) -> int:
+    """The return code of a run: the help and version commands, unlike the real
+    ones, return nothing."""
+    return 0 if result is None else result
 
-        if report is not None:
-            with report:
-                return self.command.execute()
 
-        return self.command.execute()
+@app.meta.default
+def launcher(
+    *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
+    verbose: Annotated[
+        int,
+        Parameter(
+            name=("--verbose", "-v"),
+            count=True,
+            help="logging levels of information about the process (-v: INFO. -vv: DEBUG)",
+        ),
+    ] = 0,
+    color: Annotated[  # noqa: ARG001 - kept for compatibility, it never had an effect
+        bool, Parameter(help="Accepted for compatibility; colours are always on.")
+    ] = False,
+) -> int | None:
+    # The parser resolves first, so an unknown command or option is reported by
+    # it rather than by a bare help screen, and nothing is set up for a run that
+    # never happens.
+    if not tokens:
+        app.help_print()
+        return 2
+    command, bound, _ignored = app.parse_args(tokens)
+    command_chain, _, _ = app.parse_commands(tokens)
+
+    setupLogging(verbose_level=verbose, command_name=".".join(command_chain))
+    report = getSlackReport()
+
+    if report is not None:
+        with report:
+            return command(*bound.args, **bound.kwargs)
+
+    return command(*bound.args, **bound.kwargs)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -97,12 +101,7 @@ def main(argv: list[str] | None = None) -> int:
 
     load(config.patches)
 
-    parser = ArgumentParser()
-    parser.add_arguments(CLI, dest="command")
-    args = parser.parse_args(argv)
-    command: CLI = args.command
-
-    return command.execute()
+    return _as_rc(app.meta(argv, result_action="return_value"))
 
 
 if __name__ == "__main__":

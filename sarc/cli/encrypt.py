@@ -3,11 +3,13 @@ import json
 import logging
 import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from cryptography.fernet import InvalidToken
+from cyclopts import App, Parameter
 from ovld import Medley, ovld, recurse
 from ovld.dependent import Regexp
 from serieux import IncludeFile, Patch, Patcher, serieux
@@ -16,37 +18,33 @@ from serieux.features.encrypt import EncryptionKey, Secret, crypt_prefix
 from serieux.features.prompt import Promptable
 from serieux.formats import FileSource
 from serieux.priority import HI9
-from simple_parsing import subparsers
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass
-class File:
-    path: Path
-
-    def execute(self) -> int:
-        ek = EncryptionKey(os.environ.get("SERIEUX_PASSWORD", None))
-        content = self.path.read_text()
-        if content.startswith(crypt_prefix):
-            logger.error("File is already encrypted (or looks like it is)")
-            return -1
-        self.path.write_text(ek.encrypt(json.loads(content)))
-        return 0
+def encrypt_file(*, path: Annotated[Path, Parameter(help="File to encrypt.")]) -> int:
+    """Encrypt a whole config file with the master password."""
+    ek = EncryptionKey(os.environ.get("SERIEUX_PASSWORD", None))
+    content = path.read_text()
+    if content.startswith(crypt_prefix):
+        logger.error("File is already encrypted (or looks like it is)")
+        return -1
+    path.write_text(ek.encrypt(json.loads(content)))
+    return 0
 
 
-@dataclass
-class Append:
-    path: Path
-    key: str
-    value: str
-
-    def execute(self) -> int:
-        ek = EncryptionKey(os.environ.get("SERIEUX_PASSWORD", None))
-        val = ek.decrypt(self.path.read_text())
-        val[self.key] = self.value
-        self.path.write_text(ek.encrypt(val))
-        return 0
+def encrypt_append(
+    *,
+    path: Annotated[Path, Parameter(help="Encrypted file to add a key to.")],
+    key: Annotated[str, Parameter(help="Key to add.")],
+    value: Annotated[str, Parameter(help="Value to store under that key.")],
+) -> int:
+    """Add a secret key to an already-encrypted file."""
+    ek = EncryptionKey(os.environ.get("SERIEUX_PASSWORD", None))
+    val = ek.decrypt(path.read_text())
+    val[key] = value
+    path.write_text(ek.encrypt(val))
+    return 0
 
 
 @dataclass
@@ -424,11 +422,58 @@ class Rotate:
         return leftovers
 
 
-@dataclass
-class Encrypt:
-    command: File | Append | Rotate = subparsers(
-        {"file": File, "append": Append, "rotate": Rotate}
-    )
+def rotate(
+    file: Annotated[
+        Sequence[str],
+        Parameter(
+            consume_multiple=True,
+            help="The main config file(s) to rotate (defaults to the SARC_CONFIG "
+            "environment variable). Other roots in the config's directory (files "
+            "with a top-level `sarc:` key) are picked up automatically, unless "
+            "--single-root is given.",
+        ),
+    ] = (),
+    extra: Annotated[
+        Sequence[Path],
+        Parameter(
+            consume_multiple=True,
+            help="Extra files that are encrypted whole (e.g. mapping files read "
+            "by patches). Files inside the config's `patches` directory are "
+            "rotated automatically.",
+        ),
+    ] = (),
+    new_password: Annotated[
+        str | None,
+        Parameter(help="The new master password. Prompted for if not given."),
+    ] = None,
+    single_root: Annotated[
+        bool,
+        Parameter(help="Only rotate the given file(s), do not look for other roots"),
+    ] = False,
+    dry_run: Annotated[
+        bool, Parameter(help="Show what would be re-encrypted without writing any file")
+    ] = False,
+) -> int:
+    """Change the master password for a config and everything encrypted with it.
 
-    def execute(self) -> int:
-        return self.command.execute()
+    The current password must be in the SERIEUX_PASSWORD environment variable.
+
+    All config roots are processed in a single pass, so files shared between
+    roots are re-encrypted exactly once.
+    """
+    return Rotate(
+        file=list(file),
+        extra=list(extra),
+        new_password=new_password,
+        single_root=single_root,
+        dry_run=dry_run,
+    ).execute()
+
+
+encrypt_app = App(
+    name="encrypt", help="Encrypt config files and rotate the master password."
+)
+
+encrypt_app.command(name="file")(encrypt_file)
+encrypt_app.command(name="append")(encrypt_append)
+encrypt_app.command(name="rotate")(rotate)

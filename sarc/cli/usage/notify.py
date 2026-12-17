@@ -3,9 +3,10 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
 import gifnoc
-import simple_parsing
+from cyclopts import Parameter
 
 from sarc.config import config
 from sarc.notifications.ack import build_ack_blocks
@@ -186,67 +187,18 @@ def _userfacing_print(*args, **kwargs) -> None:
 
 @dataclass
 class UsageNotifyCommand:
-    """Preview or send resource-usage reports (dry-run by default)."""
+    """The options of the `usage notify` command, as the CLI passes them."""
 
-    send: bool = simple_parsing.field(
-        action="store_true", help="Send notifications (default: dry-run, prints only)."
-    )
-    no_dms: bool = simple_parsing.field(
-        action="store_true",
-        alias=["--no-dms"],
-        help="Skip per-user DMs even when --send is set.",
-    )
-    as_of: str | None = simple_parsing.field(
-        default=None,
-        alias=["--as-of"],
-        help="Simulate a run as of this date (YYYY-MM-DD, UTC). Default: now. "
-        "Anchors the window, all queries, and the usage-cycle eligibility.",
-    )
-    min_waste_ratio: float | None = simple_parsing.field(
-        default=None,
-        alias=["--min-waste-ratio"],
-        help="override min_waste_ratio for this run.",
-    )
-    min_waste_rgu_hours: float | None = simple_parsing.field(
-        default=None,
-        alias=["--min-waste-rgu-hours"],
-        help="override min_waste_rgu_hours for this run.",
-    )
-    personalized_action_min_waste_rgu_hours: float | None = simple_parsing.field(
-        default=None,
-        alias=["--personalized-action-min-waste-rgu-hours"],
-        help="override personalized_action_min_waste_rgu_hours for this run.",
-    )
-    usage_report_min_usage_rgu_hours: float | None = simple_parsing.field(
-        default=None,
-        alias=["--usage-report-min-usage-rgu-hours"],
-        help="override usage_report_min_usage_rgu_hours for this run.",
-    )
-    user_email: str | None = simple_parsing.field(
-        default=None,
-        alias=["--user-email"],
-        help="Restrict this run to a single user's email via a query-level "
-        "filter. min_waste_ratio, min_waste_rgu_hours, and "
-        "usage_report_min_usage_rgu_hours default to 0.0 unless the corresponding "
-        "override flag above is also passed "
-        "(personalized_action_min_waste_rgu_hours is never auto-zeroed). Skips "
-        "the admin-digest/summary channel posts in --send mode.",
-    )
-    send_to: str | None = simple_parsing.field(
-        default=None,
-        alias=["--send-to"],
-        help="Debug only: deliver this run's DM(s) to this Slack address "
-        "instead of each recipient's own address, so you can preview the "
-        "exact notification content without messaging them.",
-    )
-    ignore_store: bool = simple_parsing.field(
-        action="store_true",
-        alias=["--ignore-store"],
-        help="Recompute the recurring-underusers table live against job_series "
-        "instead of reading the precomputed UserPeriods store. Automatically "
-        "forced on whenever a debug threshold override is active, since the "
-        "store was populated with the configured defaults.",
-    )
+    send: bool = False
+    no_dms: bool = False
+    as_of: str | None = None
+    min_waste_ratio: float | None = None
+    min_waste_rgu_hours: float | None = None
+    personalized_action_min_waste_rgu_hours: float | None = None
+    usage_report_min_usage_rgu_hours: float | None = None
+    user_email: str | None = None
+    send_to: str | None = None
+    ignore_store: bool = False
 
     def execute(self) -> int:
         if self.send_to:
@@ -665,3 +617,84 @@ class UsageNotifyCommand:
             _userfacing_print(usage_report_footer)
 
         return 0
+
+
+def usage_notify(
+    send: Annotated[
+        bool, Parameter(help="Send notifications (default: dry-run, prints only).")
+    ] = False,
+    no_dms: Annotated[
+        bool,
+        Parameter(
+            name="--no-dms",
+            negative_bool=(),
+            help="Skip per-user DMs even when --send is set.",
+        ),
+    ] = False,
+    as_of: Annotated[
+        str | None,
+        Parameter(
+            help="Simulate a run as of this date (YYYY-MM-DD, UTC). Default: now. "
+            "Anchors the window, all queries, and the usage-cycle eligibility."
+        ),
+    ] = None,
+    min_waste_ratio: Annotated[
+        float | None, Parameter(help="override min_waste_ratio for this run.")
+    ] = None,
+    min_waste_rgu_hours: Annotated[
+        float | None, Parameter(help="override min_waste_rgu_hours for this run.")
+    ] = None,
+    personalized_action_min_waste_rgu_hours: Annotated[
+        float | None,
+        Parameter(
+            help="override personalized_action_min_waste_rgu_hours for this run."
+        ),
+    ] = None,
+    usage_report_min_usage_rgu_hours: Annotated[
+        float | None,
+        Parameter(help="override usage_report_min_usage_rgu_hours for this run."),
+    ] = None,
+    user_email: Annotated[
+        str | None,
+        Parameter(
+            help="Restrict this run to a single user's email via a query-level "
+            "filter. min_waste_ratio, min_waste_rgu_hours, and "
+            "usage_report_min_usage_rgu_hours default to 0.0 unless the corresponding "
+            "override flag above is also passed "
+            "(personalized_action_min_waste_rgu_hours is never auto-zeroed). Skips "
+            "the admin-digest/summary channel posts in --send mode."
+        ),
+    ] = None,
+    send_to: Annotated[
+        str | None,
+        Parameter(
+            help="Debug only: deliver this run's DM(s) to this Slack address "
+            "instead of each recipient's own address, so you can preview the "
+            "exact notification content without messaging them."
+        ),
+    ] = None,
+    ignore_store: Annotated[
+        bool,
+        Parameter(
+            help="Recompute the recurring-underusers table live against job_series "
+            "instead of reading the precomputed UserPeriods store. Automatically "
+            "forced on whenever a debug threshold override is active, since the "
+            "store was populated with the configured defaults."
+        ),
+    ] = False,
+) -> int:
+    """Preview or send resource-usage reports (dry-run by default)."""
+    return UsageNotifyCommand(
+        send=send,
+        no_dms=no_dms,
+        as_of=as_of,
+        min_waste_ratio=min_waste_ratio,
+        min_waste_rgu_hours=min_waste_rgu_hours,
+        personalized_action_min_waste_rgu_hours=(
+            personalized_action_min_waste_rgu_hours
+        ),
+        usage_report_min_usage_rgu_hours=usage_report_min_usage_rgu_hours,
+        user_email=user_email,
+        send_to=send_to,
+        ignore_store=ignore_store,
+    ).execute()

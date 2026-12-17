@@ -411,7 +411,7 @@ the environment, one run per stream at a time.
 | 2     | slurmconfig          | `sarc fetch slurmconfig -c <all>`, `sarc parse slurmconfig`                           | daily; hardware moves slowly           |
 | 3     | jobs                 | `sarc fetch jobs -c <all> -a 60 --max_intervals N`, `sarc parse jobs`                 | hourly (the `-a 60` intervals)         |
 | 4     | prometheus           | `sarc fetch prometheus -c <all> --max_jobs N --after <date>`, `sarc parse prometheus` | often, in capped batches               |
-| 5     | diskusage (optional) | `sarc fetch diskusage -c <all>`, `sarc parse diskusage --from <date>`                 | daily if configured; parse is manual   |
+| 5     | diskusage (optional) | `sarc fetch diskusage -c <all>`, `sarc parse diskusage --since <date>`                | daily if configured; parse is manual   |
 
 **Let the interval machinery catch up for you.** `fetch jobs` resumes from the
 database timestamp (from `start_date` the first time) and walks forward oldest
@@ -423,9 +423,9 @@ missing theirs is normal. Parses can run right after their fetch or on a
 schedule of their own: they pick up where the last parse left off either way.
 
 **Optional: disk usage.** If the clusters of step 8 have a `diskusage` list,
-add `sarc fetch diskusage -c <all>` and `sarc parse diskusage --from <date>` to
+add `sarc fetch diskusage -c <all>` and `sarc parse diskusage --since <date>` to
 the schedule. Unlike the other parses this one keeps no resume watermark:
-`--from` is mandatory, nothing is remembered between runs, and parsing twice
+`--since` is mandatory, nothing is remembered between runs, and parsing twice
 over a window duplicates the reports — track the last parsed date yourself
 (the fetch writes one timestamped entry per run, so the cache tells you what
 should have been parsed).
