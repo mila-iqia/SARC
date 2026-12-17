@@ -1,6 +1,7 @@
 """Acknowledgement and help buttons for usage notifications (SARC-802).
 
-The block-kit buttons appended to an underusage DM carry no database id —
+The block-kit buttons inserted at the template's button anchor (inside the
+underusage DM body) carry no database id —
 the delivery row is only created after the post succeeds, and the id is
 therefore unknown while the message is being built. Instead each button's
 ``value`` encodes (kind, window_end); a click is matched to its delivery row
@@ -16,8 +17,8 @@ from datetime import datetime
 
 from sarc.notifications.delivery import ACK_ACTION_ID, HELP_ACTION_ID, NotificationKind
 
-ACK_BUTTON_LABEL = "✅ I've read this message"
-HELP_BUTTON_LABEL = "🙋 I would like some help"
+ACK_BUTTON_LABEL = "✅ Got it"
+HELP_BUTTON_LABEL = "🙋 Need help"
 
 ACKED_FALLBACK_TEXT = "✅ Acknowledged — thanks!"
 HELPED_FALLBACK_TEXT = "🙋 Help requested — the IDT team will reach out."
@@ -65,10 +66,10 @@ def _button_block(action_id: str, label: str, value: str, style: str | None) -> 
 
 
 def build_ack_blocks(kind: NotificationKind, window_end: datetime) -> list[dict] | None:
-    """The actions blocks appended below the message body (ack + help
-    buttons), or None when this notification carries no button (currently:
-    underusage DMs only — the ticket's scope; the neutral usage report
-    deliberately stays buttonless).
+    """The actions blocks placed at the template's button anchor inside the
+    message body (ack + help buttons), or None when this notification
+    carries no button (currently: underusage DMs only — the ticket's scope;
+    the neutral usage report deliberately stays buttonless).
     """
     if kind != "underusage":
         return None

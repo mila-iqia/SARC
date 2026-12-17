@@ -4,7 +4,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from sarc.notifications.slack import MENTION_TOKEN, SendStatus, SlackClient
+from sarc.notifications.slack import (
+    BUTTON_ANCHOR,
+    MENTION_TOKEN,
+    SendStatus,
+    SlackClient,
+)
 
 
 def _make_client(mock_web_client):
@@ -202,6 +207,78 @@ def test_dm_user_extra_blocks_append_to_preformatted_body():
     blocks = web.chat_postMessage.call_args.kwargs["blocks"]
     assert blocks[0] == SlackClient._preformatted_blocks("hi alice")[0]
     assert blocks[1] == extra[0]
+
+
+# ── dm_user button anchor ─────────────────────────────────────────────────────
+
+
+def _dm_ok_client():
+    web = MagicMock()
+    web.users_lookupByEmail.return_value = {"user": {"id": "U12345"}}
+    web.conversations_open.return_value = {"channel": {"id": "C99999"}}
+    web.chat_postMessage.return_value = {"ts": "111.222"}
+    return web, _make_client(web)
+
+
+def test_dm_user_inserts_extra_blocks_at_button_anchor():
+    """With the anchor in the body, the buttons render INSIDE the body: the
+    body splits into two mrkdwn sections with the action blocks between
+    them, and the anchor is stripped from the fallback text."""
+    web, client = _dm_ok_client()
+    ack = [{"type": "actions", "block_id": "ack", "elements": []}]
+    help_ = [{"type": "actions", "block_id": "help", "elements": []}]
+
+    result = client.dm_user(
+        "alice@example.com",
+        f"before *alice*\n\n{BUTTON_ANCHOR}\n\nafter the anchor",
+        extra_blocks=[*ack, *help_],
+    )
+
+    assert result.status == SendStatus.OK
+    kwargs = web.chat_postMessage.call_args.kwargs
+    assert BUTTON_ANCHOR not in kwargs["text"]
+    assert kwargs["text"] == "before *alice*\n\nafter the anchor"
+    assert kwargs["blocks"] == [
+        {"type": "section", "text": {"type": "mrkdwn", "text": "before *alice*"}},
+        ack[0],
+        help_[0],
+        {"type": "section", "text": {"type": "mrkdwn", "text": "after the anchor"}},
+    ]
+
+
+def test_dm_user_anchor_at_body_start_omits_empty_first_section():
+    web, client = _dm_ok_client()
+    extra = [{"type": "actions", "block_id": "ack", "elements": []}]
+
+    client.dm_user("alice@example.com", f"{BUTTON_ANCHOR}\nafter", extra_blocks=extra)
+
+    blocks = web.chat_postMessage.call_args.kwargs["blocks"]
+    assert blocks == [
+        extra[0],
+        {"type": "section", "text": {"type": "mrkdwn", "text": "after"}},
+    ]
+
+
+def test_dm_user_missing_anchor_warns_and_appends_blocks(caplog):
+    """A template without the anchor degrades to the legacy layout: blocks
+    appended after the body, with a warning flagging the missing anchor."""
+    web, client = _dm_ok_client()
+    extra = [{"type": "actions", "block_id": "ack", "elements": []}]
+
+    with caplog.at_level(logging.WARNING, logger="sarc.notifications.slack"):
+        client.dm_user("alice@example.com", "hi *alice*", extra_blocks=extra)
+
+    assert any(
+        "Button anchor" in r.message
+        for r in caplog.records
+        if r.levelno == logging.WARNING
+    )
+    kwargs = web.chat_postMessage.call_args.kwargs
+    assert kwargs["text"] == "hi *alice*"
+    assert kwargs["blocks"] == [
+        {"type": "section", "text": {"type": "mrkdwn", "text": "hi *alice*"}},
+        extra[0],
+    ]
 
 
 def test_dm_user_without_extra_blocks_sends_no_blocks():

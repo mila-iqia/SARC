@@ -291,9 +291,13 @@ def test_underusage_report():
         rgu_unit = config.sarc.notifications.rgu_unit
         user_unit = config.sarc.notifications.user_unit
         text = _build_user_dm(_ROW_ALICE, window_weeks=window_weeks)
-    # Ensure no formatting braces {} remain
-    assert "{" not in text
-    assert "}" not in text
+    # The button anchor survives formatting, ready for dm_user to split the
+    # body at it; no other formatting braces {} remain
+    assert "{ack_buttons}" in text
+    assert "{" not in text.replace("{ack_buttons}", "")
+    assert "}" not in text.replace("{ack_buttons}", "")
+    # The anchor keeps its template position (before the dashboard footer line)
+    assert text.index("{ack_buttons}") < text.index("Track your usage")
     # Test greeting contains the mention token, ready for dm_user to substitute
     assert MENTION_TOKEN in text
     # Test overview contains window weeks

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import ssl
 from dataclasses import dataclass
 from enum import Enum
@@ -15,6 +16,13 @@ logger = logging.getLogger(__name__)
 MENTION_TOKEN = "@USERNAME"
 """Sentinel placeholder templates use for the recipient's name; dm_user
 substitutes it for a real Slack mention once it has resolved a user_id."""
+
+BUTTON_ANCHOR = "{ack_buttons}"
+"""Standalone-line anchor a button-carrying template (underusage) must carry:
+dm_user splits the body at this line and inserts the button blocks between
+the two halves, rendering the buttons inside the body. Templates must write
+it escaped (``{{ack_buttons}}``) so str.format leaves it intact; it is
+stripped from the message before it goes out."""
 
 # slack_sdk uses urllib.request, not requests/httpx, so it doesn't pick up
 # certifi's CA bundle automatically. Without an explicit ssl.SSLContext,
@@ -143,6 +151,23 @@ class SlackClient:
             logger.error("Slack file upload failed: %s", exc)
             return SendResult(SendStatus.FAILED, str(exc))
 
+    def _button_blocks(
+        self, text: str, extra_blocks: list[dict]
+    ) -> tuple[str, list[dict]]:
+        """(fallback text, blocks) for a button-carrying body that has the
+        BUTTON_ANCHOR: the body splits into two mrkdwn sections with the
+        action blocks between them — the buttons render inside the body, at
+        the anchor. The anchor never appears in the fallback text."""
+        before, _, after = text.partition(BUTTON_ANCHOR)
+        blocks: list[dict] = []
+        if before.strip():
+            blocks.append(self._mrkdwn_section(before.strip()))
+        blocks.extend(extra_blocks)
+        if after.strip():
+            blocks.append(self._mrkdwn_section(after.strip()))
+        fallback = re.sub(r"\n{3,}", "\n\n", before + after).strip()
+        return fallback, blocks
+
     def dm_user(
         self,
         email: str,
@@ -153,11 +178,14 @@ class SlackClient:
     ) -> SendResult:
         """Send a DM to a user identified by their Slack-registered email.
 
-        extra_blocks are Block Kit blocks appended after the message body
-        (e.g. the acknowledgement button). Passing them renders the whole
-        message as blocks: the preformatted body when preformatted=True,
-        otherwise the body as a single mrkdwn section — with blocks set,
-        Slack renders only blocks and demotes text to the fallback preview.
+        extra_blocks are Block Kit action blocks (e.g. the acknowledgement
+        buttons): when the body carries the BUTTON_ANCHOR line they are
+        inserted there, inside the body; otherwise they are appended after
+        the body. Passing them renders the whole message as blocks — the
+        body split into mrkdwn sections around the buttons, or a single
+        mrkdwn section (the preformatted block when preformatted=True) —
+        with blocks set, Slack renders only blocks and demotes text to the
+        fallback preview.
         """
         try:
             lookup = self._client.users_lookupByEmail(email=email)
@@ -187,12 +215,25 @@ class SlackClient:
         try:
             conv = self._client.conversations_open(users=[user_id])
             channel_id = conv["channel"]["id"]
+            anchored = bool(extra_blocks) and BUTTON_ANCHOR in text
+            if anchored:
+                text, blocks = self._button_blocks(text, list(extra_blocks))
             kwargs = self._message_kwargs(channel_id, text, preformatted=preformatted)
             if extra_blocks:
-                body_blocks = list(kwargs.get("blocks") or []) or [
-                    self._mrkdwn_section(text)
-                ]
-                kwargs["blocks"] = [*body_blocks, *extra_blocks]
+                if anchored:
+                    kwargs["blocks"] = blocks
+                else:
+                    # No anchor in the body (template predates it): degrade
+                    # to the legacy layout — buttons appended after the body.
+                    logger.warning(
+                        "Button anchor %r missing from message body; appending "
+                        "the button blocks after it instead of inside the body",
+                        BUTTON_ANCHOR,
+                    )
+                    body_blocks = list(kwargs.get("blocks") or []) or [
+                        self._mrkdwn_section(text)
+                    ]
+                    kwargs["blocks"] = [*body_blocks, *extra_blocks]
             resp = self._client.chat_postMessage(**kwargs)
             return SendResult(
                 SendStatus.OK, ts=resp["ts"], slack_user_id=user_id, channel=channel_id
