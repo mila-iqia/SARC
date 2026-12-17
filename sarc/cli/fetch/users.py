@@ -1,14 +1,11 @@
-from dataclasses import dataclass
-
 from sarc.config import config
-from sarc.scraping.users import fetch_users
+from sarc.scraping.users import fetch_users as scrape_users
 
 
-@dataclass
-class FetchUsers:
-    def execute(self) -> int:
-        users_cfg = config.users
-        assert users_cfg is not None
+def fetch_users() -> int:
+    """Acquire the users from the configured scrapers into the cache."""
+    users_cfg = config.users
+    assert users_cfg is not None
 
-        fetch_users(list(users_cfg.scrapers.items()))
-        return 0
+    scrape_users(list(users_cfg.scrapers.items()))
+    return 0

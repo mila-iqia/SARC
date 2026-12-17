@@ -1,23 +1,11 @@
-from dataclasses import dataclass
+from cyclopts import App
 
-from simple_parsing import subparsers
+from .ack_stats import ack_stats
+from .notify import usage_notify
+from .refresh_store import refresh_store
 
-from .ack_stats import UsageAckStatsCommand
-from .notify import UsageNotifyCommand
-from .refresh_store import UsageRefreshStoreCommand
+usage_app = App(name="usage", help="The resource-usage notifications over Slack.")
 
-
-@dataclass
-class Usage:
-    command: UsageNotifyCommand | UsageRefreshStoreCommand | UsageAckStatsCommand = (
-        subparsers(
-            {
-                "notify": UsageNotifyCommand,
-                "refresh-store": UsageRefreshStoreCommand,
-                "ack-stats": UsageAckStatsCommand,
-            }
-        )
-    )
-
-    def execute(self) -> int:
-        return self.command.execute()
+usage_app.command(name="notify")(usage_notify)
+usage_app.command(name="refresh-store")(refresh_store)
+usage_app.command(name="ack-stats")(ack_stats)

@@ -1,6 +1,5 @@
 # ruff: noqa: T201
 import logging
-from dataclasses import dataclass
 from dataclasses import fields as dataclass_fields
 
 from serieux.exc import ValidationError
@@ -12,22 +11,19 @@ from sarc.db.healthcheck import HealthCheckStateDB
 logger = logging.getLogger(__name__)
 
 
-@dataclass
-class HealthListCommand:
+def health_list() -> int:
     """Show health check states saved in database."""
-
-    def execute(self) -> int:
-        with config.db.session() as sess:
-            states = HealthCheckStateDB.get_states(sess)
-            nb_states = len(states)
-            logger.info(f"There are {nb_states} health check states saved in database.")
-            for state in states:
-                try:
-                    _pretty_print_state(state)
-                except ValidationError as exc:
-                    logger.error(f"Malformed state: {state.name}: {exc}")
-                    print()
-        return 0
+    with config.db.session() as sess:
+        states = HealthCheckStateDB.get_states(sess)
+        nb_states = len(states)
+        logger.info(f"There are {nb_states} health check states saved in database.")
+        for state in states:
+            try:
+                _pretty_print_state(state)
+            except ValidationError as exc:
+                logger.error(f"Malformed state: {state.name}: {exc}")
+                print()
+    return 0
 
 
 _base_check_fields = {field.name for field in dataclass_fields(HealthCheck)}
