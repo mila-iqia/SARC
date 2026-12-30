@@ -1095,33 +1095,6 @@ wheels = [
 ]
 
 [[package]]
-name = "jsonschema"
-version = "4.26.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "attrs" },
-    { name = "jsonschema-specifications" },
-    { name = "referencing" },
-    { name = "rpds-py" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/b3/fc/e067678238fa451312d4c62bf6e6cf5ec56375422aee02f9cb5f909b3047/jsonschema-4.26.0.tar.gz", hash = "sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326", size = 366583, upload-time = "2026-01-07T13:41:07.246Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/69/90/f63fb5873511e014207a475e2bb4e8b2e570d655b00ac19a9a0ca0a385ee/jsonschema-4.26.0-py3-none-any.whl", hash = "sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce", size = 90630, upload-time = "2026-01-07T13:41:05.306Z" },
-]
-
-[[package]]
-name = "jsonschema-specifications"
-version = "2025.9.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "referencing" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa6d1095e7cc5569bebf04342ee146178e2d36600708b/jsonschema_specifications-2025.9.1.tar.gz", hash = "sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d", size = 32855, upload-time = "2025-09-08T01:34:59.186Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
-]
-
-[[package]]
 name = "ldap3"
 version = "2.9.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2565,7 +2538,7 @@ dev = [
     { name = "sphinx", specifier = ">=9.1,<10" },
     { name = "sphinx-rtd-theme", specifier = ">=3.0.2,<4" },
     { name = "sphinxcontrib-mermaid", specifier = ">=2.0.2" },
-    { name = "sphinxcontrib-openapi", specifier = ">=0.10.0,<0.11.0" },
+    { name = "sphinxcontrib-openapi", specifier = ">=0.12.0,<0.13.0" },
     { name = "tabulate", specifier = ">=0.10,<0.11" },
     { name = "time-machine", specifier = ">=3.2.0" },
     { name = "tox", specifier = ">=4.25.0,<5" },
@@ -2774,20 +2747,20 @@ wheels = [
 
 [[package]]
 name = "sphinxcontrib-openapi"
-version = "0.10.0"
+version = "0.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "deepmerge" },
-    { name = "jsonschema" },
     { name = "picobox" },
     { name = "pyyaml" },
+    { name = "referencing" },
     { name = "sphinx" },
     { name = "sphinx-mdinclude" },
     { name = "sphinxcontrib-httpdomain" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8f/3c/869ac4df0440814d65ad1ebca27d758cf6e2a2639a4babc60ca710e29231/sphinxcontrib_openapi-0.10.0.tar.gz", hash = "sha256:beec8bf4ece8f28fb1b378e60914b92fed6e38009a60d915ed2cd0c023a54f6d", size = 101379, upload-time = "2026-10-11T13:46:46.655Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/15/67a09ac2fc99bcf1376b0b58814864547b6a736dbd7ffd18d61c368cfcf2/sphinxcontrib_openapi-0.12.0.tar.gz", hash = "sha256:6687ad668f80b17ad2f27da3dfd4483a07ce5300c9277c43178f7f6f8dc59feb", size = 125469, upload-time = "2026-12-30T11:49:26.181Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/72/9a/7438cfde2baa37132ab39b2d1d7ac3440baa44983bfc07c5df2637b16a64/sphinxcontrib_openapi-0.10.0-py3-none-any.whl", hash = "sha256:378624ec4e84aae7c1c5441d3c84295081972069e5a8188e84b2274e577fc9c5", size = 35656, upload-time = "2026-10-11T13:46:45.659Z" },
+    { url = "https://files.pythonhosted.org/packages/37/f0/c3ce992232a4b99e4ae7725f378f0a17f35d49fba8fc1f91b8ba2b9e1cbc/sphinxcontrib_openapi-0.12.0-py3-none-any.whl", hash = "sha256:ad721fee05b95fe637410c799e5d0e90466c4263354a4fe8b90d1c9e7fa446a1", size = 40666, upload-time = "2026-12-30T11:49:25.158Z" },
 ]
 
 [[package]]
